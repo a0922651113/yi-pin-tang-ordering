@@ -91,7 +91,8 @@ async function loadOrders() {
         (l.noodleQty ? `<br><span class="small">含 ${l.noodleQty} 碗加麵（+${money(l.noodlePrice)}／碗）</span>` : '') +
         `</span><span>${money(l.lineTotal)}</span></div>`).join('')}
       ${o.note ? `<div class="small">備註：${esc(o.note)}</div>` : ''}
-      <div class="grand"><span>總金額${o.fulfillment === 'delivery' ? '（外送費另計）' : ''}</span><span>${money(o.total)}</span></div>
+      ${o.fulfillment === 'delivery' ? `<div class="line-row"><span>外送費（距離約 ${o.distanceKm || 0} 公里）</span><span>${money(o.deliveryFee || 0)}</span></div>` : ''}
+      <div class="grand"><span>總金額</span><span>${money(o.total)}</span></div>
       <div class="order-actions">
         ${(NEXT_ACTION[o.status] || []).map((a) =>
           `<button class="btn ${a.status === 'cancelled' ? 'btn-ghost' : 'btn-red'}" data-next="${a.status}" type="button">${a.label}</button>`).join('')}

@@ -8,6 +8,7 @@ let menuItems = [];
 let noodlePrice = 25;
 let activeCat = 'all';
 let fulfillment = 'pickup';
+let deliveryQuote = null; // {distanceKm, deliveryFee}
 const cart = new Map(); // itemId -> {qty, noodleQty}
 
 function tagHtml(tags) {
@@ -115,10 +116,36 @@ $('#cartBar').classList.toggle('hidden', view!== 'menuView');
 window.scrollTo({ top: 0});
 }
 
+function updateCheckoutTotals() {
+const subtotal = cartTotals().total;
+const fee = fulfillment === 'delivery' && deliveryQuote? deliveryQuote.deliveryFee: 0;
+$('#cartTotal').textContent = money(subtotal + fee);
+if (fulfillment !== 'delivery') { $('#deliveryFeeNote').textContent = ''; return; }
+$('#deliveryFeeNote').textContent = deliveryQuote
+? `外送距離約 ${deliveryQuote.distanceKm} 公里，運費 ${deliveryQuote.deliveryFee === 0? '免費（1公里內）': money(deliveryQuote.deliveryFee)}（1公里內免費，超過每多1公里加$15），已含在總金額內。`
+: '填寫外送地址後會自動計算運費：1公里內免費，超過每多1公里加$15。';
+}
+async function refreshDeliveryQuote() {
+if (fulfillment !== 'delivery') { deliveryQuote = null; updateCheckoutTotals(); return; }
+const address = $('#address').value.trim();
+if (!address) { deliveryQuote = null; updateCheckoutTotals(); return; }
+$('#deliveryFeeNote').textContent = '計算外送距離中…';
+try {
+const res = await fetch('/api/delivery-quote', { method: 'POST', headers: { 'Content-Type': 'application/json'}, body: JSON.stringify({ address })});
+const data = await res.json();
+if (!res.ok) throw new Error(data.error || '地址無法辨識');
+deliveryQuote = data;
+} catch (err) {
+deliveryQuote = null;
+$('#deliveryFeeNote').textContent = err.message;
+return;
+}
+updateCheckoutTotals();
+}
+$('#address').addEventListener('change', refreshDeliveryQuote);
 $('#checkoutBtn').addEventListener('click', () => {
 $('#cartLines').innerHTML = cartLinesHtml();
-$('#cartTotal').textContent = money(cartTotals().total);
-$('#deliveryFeeNote').textContent = fulfillment === 'delivery'? '外送費由店家確認，不含在上方金額內。': '';
+updateCheckoutTotals();
 show('checkoutView');
 });
 $('#backBtn').addEventListener('click', () => show('menuView'));
@@ -130,7 +157,7 @@ fulfillment = btn.dataset.value;
 document.querySelectorAll('#fulfillmentSeg button').forEach((b) => b.classList.toggle('active', b === btn));
 $('#addressField').classList.toggle('hidden', fulfillment!== 'delivery');
 $('#timeLabel').textContent = fulfillment === 'delivery'? '希望送達時間': '希望取餐時間';
-$('#deliveryFeeNote').textContent = fulfillment === 'delivery'? '外送費由店家確認，不含在上方金額內。': '';
+refreshDeliveryQuote();
 });
 
 function orderText(order) {
@@ -143,7 +170,8 @@ lines.push('---');
 for (const l of order.items) {
 lines.push(`${l.name} × ${l.qty}` + (l.noodleQty? `（含 ${l.noodleQty} 碗加麵 +$${l.noodlePrice}／碗）`: '') + `　$${l.lineTotal}`);
 }
-lines.push('---', '總金額：$' + order.total + (order.fulfillment === 'delivery'? '（外送費店家確認）': ''));
+if (order.fulfillment === 'delivery') lines.push(`外送費：$${order.deliveryFee || 0}（距離約 ${order.distanceKm || 0} 公里）`);
+lines.push('---', '總金額：$' + order.total);
 lines.push('備註：' + (order.note || '無'));
 return lines.join('\n');
 }
@@ -176,6 +204,9 @@ $('#successLines').innerHTML = order.items.map((l) =>
 `<div class="line-row"><span>${esc(l.name)} × ${l.qty}` +
 (l.noodleQty? `<br><span class="small">含 ${l.noodleQty} 碗加麵</span>`: '') +
 `</span><span>${money(l.lineTotal)}</span></div>`).join('');
+if (order.fulfillment === 'delivery') {
+$('#successLines').innerHTML += `<div class="line-row"><span>外送費（距離約 ${order.distanceKm} 公里）</span><span>${money(order.deliveryFee)}</span></div>`;
+}
 $('#successTotal').textContent = money(order.total);
 $('#lineOrderBtn').href = 'https://line.me/R/oaMessage/@995dgvhy/?' + encodeURIComponent(orderText(order));
 cart.clear();

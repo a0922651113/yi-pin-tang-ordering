@@ -268,6 +268,39 @@ function loginFailed(ip) {
   else rec.count += 1;
 }
 
+
+// ---------- 外送距離與運費（免費地圖服務：OpenStreetMap + OSRM） ----------
+const STORE = { lat: 24.18418, lon: 120.62606 }; // 台中市西屯區安和路200號
+function deliveryFeeForKm(km) {
+  if (km <= 1) return 0;
+  return Math.ceil(km - 1) * 15; // 超過1公里，每多1公里（不足1公里以1公里計）加15元
+}
+async function fetchJson(url) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const r = await fetch(url, { signal: ctrl.signal, headers: { 'User-Agent': 'yi-pin-tang-ordering/1.0' } });
+    if (!r.ok) throw new Error('地圖服務暫時無法使用');
+    return await r.json();
+  } finally { clearTimeout(timer); }
+}
+async function quoteDelivery(address) {
+  const q = address.includes('台中') ? address : '台中市' + address;
+  let lat, lon;
+  const arc = await fetchJson('https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&maxLocations=1&countryCode=TWN&singleLine=' + encodeURIComponent(q));
+  if (arc.candidates && arc.candidates.length && arc.candidates[0].score >= 70) {
+    lat = arc.candidates[0].location.y; lon = arc.candidates[0].location.x;
+  } else {
+    const geo = await fetchJson('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tw&q=' + encodeURIComponent(q));
+    if (!Array.isArray(geo) || !geo.length) throw new Error('找不到這個地址，請確認地址是否完整（縣市、區、路名、門牌）');
+    lat = parseFloat(geo[0].lat); lon = parseFloat(geo[0].lon);
+  }
+  const route = await fetchJson(`https://router.project-osrm.org/route/v1/driving/${STORE.lon},${STORE.lat};${lon},${lat}?overview=false`);
+  if (!route.routes || !route.routes.length) throw new Error('無法計算外送距離，請來電店家確認');
+  const km = route.routes[0].distance / 1000;
+  return { distanceKm: Math.round(km * 10) / 10, deliveryFee: deliveryFeeForKm(km) };
+}
+
 // ---------- API ----------
 async function handleApi(req, res, pathname, query) {
   const method = req.method;
@@ -278,6 +311,18 @@ async function handleApi(req, res, pathname, query) {
       noodlePrice: db.settings.noodlePrice,
       categories: CATEGORIES,
     });
+  }
+
+  if (pathname === '/api/delivery-quote' && method === 'POST') {
+    const body = await readBody(req);
+    const address = cleanStr(body.address, 120);
+    if (!address) return sendJson(res, 400, { error: '請填寫外送地址' });
+    try {
+      const quote = await quoteDelivery(address);
+      return sendJson(res, 200, quote);
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
   }
 
   if (pathname === '/api/orders' && method === 'POST') {
@@ -297,6 +342,11 @@ async function handleApi(req, res, pathname, query) {
     if (fulfillment === 'delivery' && !address) return sendJson(res, 400, { error: '外送請填寫地址' });
     if (!Array.isArray(body.items) || body.items.length === 0 || body.items.length > 100) {
       return sendJson(res, 400, { error: '購物車是空的' });
+    }
+    let deliveryQuote = { distanceKm: 0, deliveryFee: 0 };
+    if (fulfillment === 'delivery') {
+      try { deliveryQuote = await quoteDelivery(address); }
+      catch (err) { return sendJson(res, 400, { error: err.message }); }
     }
     try {
       const order = await mutate((d) => {
@@ -334,7 +384,9 @@ async function handleApi(req, res, pathname, query) {
           createdAt: now.toISOString(),
           status: 'new',
           fulfillment, name, phone, time, address, note,
-          items: lines, total,
+          items: lines, subtotal: total,
+          distanceKm: deliveryQuote.distanceKm, deliveryFee: deliveryQuote.deliveryFee,
+          total: total + deliveryQuote.deliveryFee,
         };
         d.orders.push(order);
         return order;
