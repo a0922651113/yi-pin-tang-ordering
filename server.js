@@ -371,15 +371,19 @@ async function handleApi(req, res, pathname, query) {
     const phone = cleanStr(body.phone, 20);
     const time = cleanStr(body.time, 40);
     const note = cleanStr(body.note, 200);
-    const fulfillment = body.fulfillment === 'delivery' ? 'delivery' : body.fulfillment === 'pickup' ? 'pickup' : '';
+    const fulfillment = ['delivery', 'pickup', 'dinein'].includes(body.fulfillment) ? body.fulfillment : '';
+    const tableNumber = ['01', '02', '03', '05', '06', '08'].includes(body.tableNumber) ? body.tableNumber : '';
     const paymentMethod = ['cash', 'linepay', 'jkopay'].includes(body.paymentMethod) ? body.paymentMethod : 'cash';
     const address = cleanStr(body.address, 120);
-    if (!name) return sendJson(res, 400, { error: '請填寫姓名' });
-    if (!/^[0-9+\-() ]+$/.test(phone) || phone.replace(/\D/g, '').length < 8) {
-      return sendJson(res, 400, { error: '請填寫正確的電話' });
-    }
     if (!fulfillment) return sendJson(res, 400, { error: '請選擇自取或外送' });
-    if (!time) return sendJson(res, 400, { error: '請填寫取餐／送達時間' });
+    if (fulfillment === 'dinein' && !tableNumber) return sendJson(res, 400, { error: '桌號不正確，請重新掃描桌上 QR Code' });
+    if (fulfillment !== 'dinein') {
+      if (!name) return sendJson(res, 400, { error: '請填寫姓名' });
+      if (!/^[0-9+\-() ]+$/.test(phone) || phone.replace(/\D/g, '').length < 8) {
+        return sendJson(res, 400, { error: '請填寫正確的電話' });
+      }
+      if (!time) return sendJson(res, 400, { error: '請填寫取餐／送達時間' });
+    }
     if (fulfillment === 'delivery' && !address) return sendJson(res, 400, { error: '外送請填寫地址' });
     if (!Array.isArray(body.items) || body.items.length === 0 || body.items.length > 100) {
       return sendJson(res, 400, { error: '購物車是空的' });
@@ -426,7 +430,9 @@ async function handleApi(req, res, pathname, query) {
           orderNumber: mmdd + '-' + String(seq).padStart(4, '0'),
           createdAt: now.toISOString(),
           status: 'new',
-          fulfillment, paymentMethod, name, phone, time, address, note,
+          fulfillment, tableNumber, paymentMethod,
+          name: fulfillment === 'dinein' ? (name || '內用桌號 ' + tableNumber) : name,
+          phone, time: fulfillment === 'dinein' ? '內用' : time, address, note,
           items: lines, subtotal: total,
           distanceKm: deliveryQuote.distanceKm,
           deliveryFee: deliveryFeeForKm(deliveryQuote.distanceKm, total),

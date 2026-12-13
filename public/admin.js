@@ -85,8 +85,8 @@ async function loadOrders() {
         <strong>${esc(o.orderNumber)}</strong>
         <span class="status st-${o.status}">${STATUS_LABEL[o.status]}</span>
       </div>
-      <div class="small">${fmtTime(o.createdAt)}・${o.fulfillment === 'delivery' ? '外送' : '自取'}・${esc(o.name)}・${esc(o.phone)}</div>
-      <div class="small">${o.fulfillment === 'delivery' ? '希望送達' : '希望取餐'}：${esc(o.time)}${o.address ? '・' + esc(o.address) : ''}</div>
+      <div class="small">${fmtTime(o.createdAt)}・${o.fulfillment === 'delivery' ? '外送' : o.fulfillment === 'dinein' ? '內用・桌號 ' + esc(o.tableNumber || '') : '自取'}・${esc(o.name)}・${esc(o.phone)}</div>
+      <div class="small">${o.fulfillment === 'dinein' ? '內用桌號 ' + esc(o.tableNumber || '') : (o.fulfillment === 'delivery' ? '希望送達' : '希望取餐') + '：' + esc(o.time)}${o.address ? '・' + esc(o.address) : ''}</div>
       ${o.items.map((l) => `<div class="line-row"><span>${esc(l.name)} × ${l.qty}` +
         (l.noodleQty ? `<br><span class="small">含 ${l.noodleQty} 碗加麵（+${money(l.noodlePrice)}／碗）</span>` : '') +
         `</span><span>${money(l.lineTotal)}</span></div>`).join('')}

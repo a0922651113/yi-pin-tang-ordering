@@ -8,6 +8,10 @@ let menuItems = [];
 let noodlePrice = 25;
 let activeCat = 'all';
 let fulfillment = 'pickup';
+const TABLE_NUMBERS = ['01', '02', '03', '05', '06', '08'];
+const tableParam = new URLSearchParams(location.search).get('table');
+const dineinTable = TABLE_NUMBERS.includes(tableParam) ? tableParam : '';
+if (dineinTable) fulfillment = 'dinein';
 let paymentMethod = 'cash';
 const PAYMENT_LABEL = { cash: '現金付款', linepay: 'LINE Pay', jkopay: '街口支付' };
 let deliveryQuote = null;
@@ -172,6 +176,15 @@ $('#address').addEventListener('input', () => { clearTimeout(addressTimer); addr
 $('#address').addEventListener('blur', refreshDeliveryQuote);
 $('#checkoutBtn').addEventListener('click', () => {
 buildTimeSlots();
+if (dineinTable) {
+$('#fulfillmentField').classList.add('hidden');
+$('#nameField').classList.add('hidden');
+$('#phoneField').classList.add('hidden');
+$('#timeField').classList.add('hidden');
+$('#name').required = false;
+$('#phone').required = false;
+$('#timeSelect').required = false;
+}
 $('#cartLines').innerHTML = cartLinesHtml();
 updateCheckoutTotals();
 refreshDeliveryQuote();
@@ -199,7 +212,7 @@ refreshDeliveryQuote();
 
 function orderText(order) {
 const lines = ['', '訂單編號：' + order.orderNumber,
-'方式：' + (order.fulfillment === 'delivery'? '外送': '自取'),
+'方式：' + (order.fulfillment === 'delivery'? '外送': order.fulfillment === 'dinein'? '內用・桌號 ' + order.tableNumber: '自取'),
 '姓名：' + order.name, '電話：' + order.phone,
 (order.fulfillment === 'delivery'? '希望送達時間：': '希望取餐時間：') + order.time];
 if (order.fulfillment === 'delivery') lines.push('外送地址：' + order.address);
@@ -222,6 +235,7 @@ const items = [...cart.entries()].filter(([, s]) => s.qty > 0)
 .map(([itemId, s]) => ({ itemId, qty: s.qty, noodleQty: s.noodleQty}));
 const payload = {
 fulfillment,
+tableNumber: dineinTable,
 name: $('#name').value.trim(),
 phone: $('#phone').value.trim(),
 time: $('#timeSelect').value,
@@ -325,4 +339,8 @@ noodlePrice = data.noodlePrice;
 orderingPaused = !!data.orderingPaused;
 $('#pausedBanner').classList.toggle('hidden', !orderingPaused);
 renderMenu();
+if (dineinTable) {
+$('#dineinBanner').textContent = '內用點餐・桌號 ' + dineinTable;
+$('#dineinBanner').classList.remove('hidden');
+}
 }).catch(() => { $('#menuList').innerHTML = '<p class="error">菜單載入失敗，請重新整理頁面。</p>';});
