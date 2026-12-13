@@ -11,7 +11,12 @@ let fulfillment = 'pickup';
 let paymentMethod = 'cash';
 const PAYMENT_LABEL = { cash: '現金付款', linepay: 'LINE Pay', jkopay: '街口支付' };
 let deliveryQuote = null;
-let orderingPaused = false; // {distanceKm, deliveryFee}
+let orderingPaused = false;
+const LATE_PAUSE_NAMES = new Set(['招牌炸豆腐', '炸香腸', '燙青菜', '蒜泥白肉', '炸雞腿', '炸雞腿飯', '肉燥麵', '麻醬麵', '臭臭炸醬麵', 'XO乾拌麵', '椒麻香辣乾麵', '手工水餃（高麗菜）（10粒）', '手工水餃（韭菜）（10粒）']);
+function isLatePauseTime() {
+const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Taipei' }));
+return now.getHours() * 60 + now.getMinutes() >= 20 * 60 + 30;
+} // {distanceKm, deliveryFee}
 const cart = new Map(); // itemId -> {qty, noodleQty}
 
 function tagHtml(tags) {
@@ -43,23 +48,25 @@ if (!items.length) continue;
 html += `<h2 class="cat">${CAT_LABEL[cat]}</h2>`;
 if (cat === 'soup') html += `<p class="noodle-tip">所有湯品都可加麵，每碗 +${money(noodlePrice)}，在每道湯下方選擇加麵碗數。</p>`;
 for (const item of items) {
+const latePaused = isLatePauseTime() && LATE_PAUSE_NAMES.has(item.name);
+const canOrder = item.available && !latePaused;
 const sel = cart.get(item.id) || { qty: 0, noodleQty: 0};
-html += `<div class="item ${item.available? '': 'soldout'}" data-id="${item.id}">
+html += `<div class="item ${canOrder? '': 'soldout'}" data-id="${item.id}">
 <div class="item-head">
-<div class="item-name">${item.photo? `<button type="button" data-photo="${item.id}" style="background:none;border:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer">${esc(item.name)} <span class="small" style="color:#b22222">看照片</span></button>`: esc(item.name)}${tagHtml(item.tags)}${item.available? '': ' <span class="soldout-label">售完</span>'}</div>
+<div class="item-name">${item.photo? `<button type="button" data-photo="${item.id}" style="background:none;border:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer">${esc(item.name)} <span class="small" style="color:#b22222">看照片</span></button>`: esc(item.name)}${tagHtml(item.tags)}${latePaused? ' <span class="soldout-label">20:30後暫停</span>': item.available? '': ' <span class="soldout-label">售完</span>'}</div>
 <div class="price">${money(item.price)}</div>
 </div>
 <div class="qty-row">
-<button class="qty-btn" data-act="minus" ${item.available? '': 'disabled'} aria-label="減少">−</button>
+<button class="qty-btn" data-act="minus" ${canOrder? '': 'disabled'} aria-label="減少">−</button>
 <span class="qty-num">${sel.qty}</span>
-<button class="qty-btn" data-act="plus" ${item.available? '': 'disabled'} aria-label="增加">＋</button>
+<button class="qty-btn" data-act="plus" ${canOrder? '': 'disabled'} aria-label="增加">＋</button>
 </div>`;
 if (item.canAddNoodle) {
 html += `<div class="noodle-row">
-<span class="label">加麵 +${money(noodlePrice)}／碗</span>
-<button class="qty-btn" data-act="noodle-minus" ${item.available? '': 'disabled'} aria-label="減少加麵">−</button>
+<span class="label">加麵 +${money(noodlePrice)}／碗${isLatePauseTime()? '（20:30後暫停）': ''}</span>
+<button class="qty-btn" data-act="noodle-minus" ${item.available && !isLatePauseTime()? '': 'disabled'} aria-label="減少加麵">−</button>
 <span class="qty-num">${sel.noodleQty}</span>
-<button class="qty-btn" data-act="noodle-plus" ${item.available? '': 'disabled'} aria-label="增加加麵">＋</button>
+<button class="qty-btn" data-act="noodle-plus" ${item.available && !isLatePauseTime()? '': 'disabled'} aria-label="增加加麵">＋</button>
 <span class="small">加麵後每碗 ${money(item.price + noodlePrice)}</span>
 </div>`;
 }

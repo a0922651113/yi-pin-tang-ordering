@@ -296,6 +296,15 @@ function loginFailed(ip) {
 }
 
 
+// 晚上 8:30 後暫停點餐的品項與加麵
+const LATE_PAUSE_NAMES = new Set(['招牌炸豆腐', '炸香腸', '燙青菜', '蒜泥白肉', '炸雞腿', '炸雞腿飯', '肉燥麵', '麻醬麵', '臭臭炸醬麵', 'XO乾拌麵', '椒麻香辣乾麵', '手工水餃（高麗菜）（10粒）', '手工水餃（韭菜）（10粒）']);
+function isLatePauseTime(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(date);
+  const hour = Number(parts.find((p) => p.type === 'hour').value) % 24;
+  const minute = Number(parts.find((p) => p.type === 'minute').value);
+  return hour * 60 + minute >= 20 * 60 + 30;
+}
+
 // ---------- 外送距離與運費（免費地圖服務：OpenStreetMap + OSRM） ----------
 const STORE = { lat: 24.18418, lon: 120.62606 }; // 台中市西屯區安和路200號
 function deliveryFeeForKm(km, subtotal) {
@@ -390,6 +399,8 @@ async function handleApi(req, res, pathname, query) {
           const item = byId.get(raw && raw.itemId);
           if (!item) throw new Error('有品項不存在，請重新整理菜單');
           if (!item.available) throw new Error(`「${item.name}」目前售完`);
+          if (isLatePauseTime() && LATE_PAUSE_NAMES.has(item.name)) throw new Error(`「${item.name}」晚上 8:30 後暫停點餐`);
+          if (isLatePauseTime() && (raw.noodleQty || 0) > 0) throw new Error('加麵晚上 8:30 後暫停供應');
           const qty = raw.qty;
           const noodleQty = raw.noodleQty === undefined ? 0 : raw.noodleQty;
           if (!isInt(qty) || qty < 1 || qty > 99) throw new Error(`「${item.name}」數量不正確`);
