@@ -164,6 +164,11 @@ fulfillment = btn.dataset.value;
 document.querySelectorAll('#fulfillmentSeg button').forEach((b) => b.classList.toggle('active', b === btn));
 $('#addressField').classList.toggle('hidden', fulfillment!== 'delivery');
 $('#timeLabel').textContent = fulfillment === 'delivery'? '希望送達時間': '希望取餐時間';
+$('#timeInput').classList.toggle('hidden', fulfillment === 'delivery');
+$('#timeInput').required = fulfillment !== 'delivery';
+$('#timeSelect').classList.toggle('hidden', fulfillment !== 'delivery');
+$('#timeSelect').required = fulfillment === 'delivery';
+if (fulfillment === 'delivery') buildTimeSlots();
 refreshDeliveryQuote();
 });
 
@@ -193,7 +198,7 @@ const payload = {
 fulfillment,
 name: $('#name').value.trim(),
 phone: $('#phone').value.trim(),
-time: $('#time').value.trim(),
+time: (fulfillment === 'delivery'? $('#timeSelect').value: $('#timeInput').value.trim()),
 address: $('#address').value.trim(),
 note: $('#note').value.trim(),
 items,
@@ -281,7 +286,7 @@ opts += `<option value="${dayLabel} ${slot}">${dayLabel} ${slot}</option>`;
 }
 if (opts) html += `<optgroup label="${dayLabel}">${opts}</optgroup>`;
 }
-$('#time').innerHTML = html;
+$('#timeSelect').innerHTML = html;
 }
 buildTimeSlots();
 
