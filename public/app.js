@@ -120,6 +120,9 @@ function updateCheckoutTotals() {
 const subtotal = cartTotals().total;
 const fee = fulfillment === 'delivery' && deliveryQuote? deliveryQuote.deliveryFee: 0;
 $('#cartTotal').textContent = money(subtotal + fee);
+$('#deliveryFeeBeside').textContent = fulfillment === 'delivery' && deliveryQuote
+? `（含外送費 ${deliveryQuote.deliveryFee === 0? '免費': money(deliveryQuote.deliveryFee)}・約 ${deliveryQuote.distanceKm} 公里）`
+: '';
 if (fulfillment !== 'delivery') { $('#deliveryFeeNote').textContent = ''; return; }
 $('#deliveryFeeNote').textContent = deliveryQuote
 ? `外送距離約 ${deliveryQuote.distanceKm} 公里，運費 ${deliveryQuote.deliveryFee === 0? '免費': money(deliveryQuote.deliveryFee)}（1公里內免費，1-3公里$20、3-5公里$40、5-7公里$60、7-9公里$80，滿$1000免運費），已含在總金額內。`
