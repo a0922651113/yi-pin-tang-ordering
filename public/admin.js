@@ -25,17 +25,29 @@ async function api(path, options) {
 
 function beep() {
   if (!soundEnabled || !audioCtx) return;
-  const now = audioCtx.currentTime;
-  [0, 0.25, 0.5].forEach((offset) => {
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.frequency.value = 880;
-    gain.gain.setValueAtTime(0.25, now + offset);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.2);
-    osc.connect(gain).connect(audioCtx.destination);
-    osc.start(now + offset);
-    osc.stop(now + offset + 0.22);
-  });
+  // 全家進門音樂旋律（D大調）：F# D A D E A | A E F# E A D
+  const notes = [
+    [739.99, 0.00, 0.22], [587.33, 0.24, 0.22], [440.00, 0.48, 0.22],
+    [587.33, 0.72, 0.22], [659.25, 0.96, 0.22], [880.00, 1.20, 0.55],
+    [880.00, 1.95, 0.22], [659.25, 2.19, 0.22], [739.99, 2.43, 0.22],
+    [659.25, 2.67, 0.22], [440.00, 2.91, 0.22], [587.33, 3.15, 0.70],
+  ];
+  const start = audioCtx.currentTime + 0.05;
+  for (const [freq, offset, dur] of notes) {
+    const t = start + offset;
+    for (const [type, vol] of [['sine', 0.30], ['triangle', 0.12]]) {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.05);
+    }
+  }
 }
 
 function notifyNew(count) {
