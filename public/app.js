@@ -149,6 +149,7 @@ let addressTimer = null;
 $('#address').addEventListener('input', () => { clearTimeout(addressTimer); addressTimer = setTimeout(refreshDeliveryQuote, 800); });
 $('#address').addEventListener('blur', refreshDeliveryQuote);
 $('#checkoutBtn').addEventListener('click', () => {
+buildTimeSlots();
 $('#cartLines').innerHTML = cartLinesHtml();
 updateCheckoutTotals();
 refreshDeliveryQuote();
@@ -261,6 +262,28 @@ if ('serviceWorker' in navigator) {
 navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister())).catch(() => {});
 if (window.caches) caches.keys().then((keys) => keys.forEach((k) => caches.delete(k))).catch(() => {});
 }
+
+
+function buildTimeSlots() {
+const periods = [[11 * 60, 14 * 60], [17 * 60, 21 * 60]];
+const fmt = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Taipei' }));
+const nowMin = now.getHours() * 60 + now.getMinutes();
+let html = '<option value="">請選擇時段</option>';
+for (const [dayLabel, isToday] of [['今天', true], ['明天', false]]) {
+let opts = '';
+for (const [start, end] of periods) {
+for (let t = start; t < end; t += 30) {
+if (isToday && t + 30 <= nowMin) continue;
+const slot = fmt(t) + '-' + fmt(t + 30);
+opts += `<option value="${dayLabel} ${slot}">${dayLabel} ${slot}</option>`;
+}
+}
+if (opts) html += `<optgroup label="${dayLabel}">${opts}</optgroup>`;
+}
+$('#time').innerHTML = html;
+}
+buildTimeSlots();
 
 fetch('/api/menu').then((r) => r.json()).then((data) => {
 menuItems = data.items;
