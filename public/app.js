@@ -303,7 +303,7 @@ const periods = [[11 * 60, 13 * 60 + 30], [17 * 60, 20 * 60 + 30]];
 const fmt = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Taipei' }));
 const nowMin = now.getHours() * 60 + now.getMinutes();
-let html = '<option value="">請選擇時段</option>';
+let html = '<option value="">請選擇時段</option><option value="時間由店家安排">時間由店家安排</option>';
 for (const [dayLabel, isToday] of [['今天', true], ['明天', false]]) {
 let opts = '';
 for (const [start, end] of periods) {
