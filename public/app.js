@@ -265,7 +265,7 @@ if (window.caches) caches.keys().then((keys) => keys.forEach((k) => caches.delet
 
 
 function buildTimeSlots() {
-const periods = [[11 * 60, 14 * 60], [17 * 60, 21 * 60]];
+const periods = [[11 * 60, 13 * 60 + 30], [17 * 60, 20 * 60 + 30]];
 const fmt = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Taipei' }));
 const nowMin = now.getHours() * 60 + now.getMinutes();
