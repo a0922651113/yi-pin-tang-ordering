@@ -1,6 +1,6 @@
 'use strict';
 // 一品湯 PWA service worker：快取靜態資源讓桌面圖示開啟更快；API 永遠走網路，菜單與訂單即時。
-const CACHE = 'yi-pin-tang-v1';
+const CACHE = 'yi-pin-tang-v2';
 const ASSETS = ['/', '/styles.css', '/app.js', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

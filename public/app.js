@@ -145,7 +145,9 @@ return;
 }
 updateCheckoutTotals();
 }
-$('#address').addEventListener('change', refreshDeliveryQuote);
+let addressTimer = null;
+$('#address').addEventListener('input', () => { clearTimeout(addressTimer); addressTimer = setTimeout(refreshDeliveryQuote, 800); });
+$('#address').addEventListener('blur', refreshDeliveryQuote);
 $('#checkoutBtn').addEventListener('click', () => {
 $('#cartLines').innerHTML = cartLinesHtml();
 updateCheckoutTotals();
