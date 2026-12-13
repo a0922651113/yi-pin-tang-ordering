@@ -104,6 +104,7 @@ function defaultDb() {
     settings: { noodlePrice: 25, orderingPaused: false },
     menuItems: seedMenu(),
     orders: [],
+    pushSubscriptions: [],
     orderSeqByDate: {},
     nextItemSeq: 60,
   };
@@ -339,6 +340,107 @@ async function quoteDelivery(address, subtotal) {
   return { distanceKm, deliveryFee: deliveryFeeForKm(distanceKm, subtotal || 0), freeShipping: (subtotal || 0) >= 1000 };
 }
 
+
+// ---------- Web Push 推播（背景新訂單通知） ----------
+const VAPID_FILE = path.join(DATA_DIR, 'vapid.json');
+function b64url(buf) { return Buffer.from(buf).toString('base64url'); }
+function loadVapid() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(VAPID_FILE, 'utf8'));
+    if (saved.publicKey && saved.privateKey) return saved;
+  } catch (e) { /* 首次產生 */ }
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const pubJwk = publicKey.export({ format: 'jwk' });
+  const privJwk = privateKey.export({ format: 'jwk' });
+  const rawPub = Buffer.concat([Buffer.from([4]), Buffer.from(pubJwk.x, 'base64url'), Buffer.from(pubJwk.y, 'base64url')]);
+  const keys = { publicKey: b64url(rawPub), privateKey: privJwk.d, x: pubJwk.x, y: pubJwk.y };
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(VAPID_FILE, JSON.stringify(keys));
+  return keys;
+}
+let vapidKeys = null;
+function getVapid() { if (!vapidKeys) vapidKeys = loadVapid(); return vapidKeys; }
+
+function vapidAuthHeader(endpoint) {
+  const keys = getVapid();
+  const aud = new URL(endpoint).origin;
+  const header = b64url(JSON.stringify({ typ: 'JWT', alg: 'ES256' }));
+  const payload = b64url(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'mailto:store@example.com' }));
+  const signingInput = header + '.' + payload;
+  const privateKey = crypto.createPrivateKey({ format: 'jwk', key: { kty: 'EC', crv: 'P-256', x: keys.x, y: keys.y, d: keys.privateKey } });
+  const signature = crypto.sign('sha256', Buffer.from(signingInput), { key: privateKey, dsaEncoding: 'ieee-p1363' });
+  return `vapid t=${signingInput}.${b64url(signature)}, k=${keys.publicKey}`;
+}
+
+function hkdf(salt, ikm, info, length) {
+  const prk = crypto.createHmac('sha256', salt).update(ikm).digest();
+  let okm = Buffer.alloc(0); let prev = Buffer.alloc(0); let counter = 1;
+  while (okm.length < length) {
+    prev = crypto.createHmac('sha256', prk).update(Buffer.concat([prev, info, Buffer.from([counter++])])).digest();
+    okm = Buffer.concat([okm, prev]);
+  }
+  return okm.subarray(0, length);
+}
+
+function encryptPushPayload(subscription, payloadText) {
+  const uaPublic = Buffer.from(subscription.keys.p256dh, 'base64url');
+  const authSecret = Buffer.from(subscription.keys.auth, 'base64url');
+  const ecdh = crypto.createECDH('prime256v1');
+  const asPublic = ecdh.generateKeys();
+  const sharedSecret = ecdh.computeSecret(uaPublic);
+  const salt = crypto.randomBytes(16);
+  const keyInfo = Buffer.concat([Buffer.from('WebPush: info\0'), uaPublic, asPublic]);
+  const ikm = hkdf(authSecret, sharedSecret, keyInfo, 32);
+  const cek = hkdf(salt, ikm, Buffer.from('Content-Encoding: aes128gcm\0'), 16);
+  const nonce = hkdf(salt, ikm, Buffer.from('Content-Encoding: nonce\0'), 12);
+  const plaintext = Buffer.concat([Buffer.from(payloadText, 'utf8'), Buffer.from([2])]);
+  const cipher = crypto.createCipheriv('aes-128-gcm', cek, nonce);
+  const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final(), cipher.getAuthTag()]);
+  const header = Buffer.alloc(16 + 4 + 1 + asPublic.length);
+  salt.copy(header, 0);
+  header.writeUInt32BE(4096, 16);
+  header[20] = asPublic.length;
+  asPublic.copy(header, 21);
+  return Buffer.concat([header, ciphertext]);
+}
+
+async function sendPush(subscription, payloadText) {
+  const body = encryptPushPayload(subscription, payloadText);
+  const res = await fetch(subscription.endpoint, {
+    method: 'POST',
+    headers: {
+      Authorization: vapidAuthHeader(subscription.endpoint),
+      'Content-Encoding': 'aes128gcm',
+      'Content-Type': 'application/octet-stream',
+      TTL: '86400',
+      Urgency: 'high',
+    },
+    body,
+  });
+  return res.status;
+}
+
+async function notifyPushNewOrder(order) {
+  const subs = (db.pushSubscriptions || []).slice();
+  if (!subs.length) return;
+  const way = order.fulfillment === 'delivery' ? '外送' : order.fulfillment === 'dinein' ? `內用桌號 ${order.tableNumber}` : '自取';
+  const payload = JSON.stringify({
+    title: '一品湯・新訂單',
+    body: `${way}・${order.name}・總金額 $${order.total}（訂單 ${order.orderNumber}）`,
+    url: '/admin',
+  });
+  const dead = [];
+  for (const sub of subs) {
+    try {
+      const status = await sendPush(sub, payload);
+      if (status === 404 || status === 410) dead.push(sub.endpoint);
+    } catch (err) { console.error('推播失敗', err.message); }
+  }
+  if (dead.length) {
+    await mutate((d) => { d.pushSubscriptions = (d.pushSubscriptions || []).filter((s) => !dead.includes(s.endpoint)); });
+  }
+}
+
 // ---------- API ----------
 async function handleApi(req, res, pathname, query) {
   const method = req.method;
@@ -441,6 +543,7 @@ async function handleApi(req, res, pathname, query) {
         d.orders.push(order);
         return order;
       });
+      notifyPushNewOrder(order).catch((err) => console.error('推播失敗', err.message));
       return sendJson(res, 201, { order });
     } catch (err) {
       return sendJson(res, 400, { error: err.message });
@@ -474,6 +577,30 @@ async function handleApi(req, res, pathname, query) {
       return sendJson(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie('', 0) });
     }
     if (pathname === '/api/admin/me' && method === 'GET') return sendJson(res, 200, { ok: true });
+    if (pathname === '/api/admin/push-key' && method === 'GET') {
+      return sendJson(res, 200, { publicKey: getVapid().publicKey });
+    }
+    if (pathname === '/api/admin/push-subscribe' && method === 'POST') {
+      const body = await readBody(req);
+      const sub = body && body.subscription;
+      if (!sub || typeof sub.endpoint !== 'string' || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) {
+        return sendJson(res, 400, { error: '訂閱資料不正確' });
+      }
+      await mutate((d) => {
+        d.pushSubscriptions = (d.pushSubscriptions || []).filter((x) => x.endpoint !== sub.endpoint);
+        d.pushSubscriptions.push({ endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } });
+      });
+      return sendJson(res, 200, { ok: true });
+    }
+    if (pathname === '/api/admin/push-test' && method === 'POST') {
+      const subs = (db.pushSubscriptions || []).slice();
+      let sent = 0;
+      for (const sub of subs) {
+        try { const st = await sendPush(sub, JSON.stringify({ title: '一品湯・測試通知', body: '推播通知設定成功，新訂單會這樣通知你。', url: '/admin' })); if (st >= 200 && st < 300) sent++; }
+        catch (err) { console.error('推播測試失敗', err.message); }
+      }
+      return sendJson(res, 200, { ok: true, sent, total: subs.length });
+    }
 
     if (pathname === '/api/admin/orders' && method === 'GET') {
       const status = query.get('status') || '';

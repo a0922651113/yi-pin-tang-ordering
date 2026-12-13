@@ -307,7 +307,7 @@ $('#installModal').addEventListener('click', (e) => { if (e.target.id === 'insta
 
 if ('serviceWorker' in navigator) {
 // 清除舊版快取，確保正式連結永遠載入最新版
-navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister())).catch(() => {});
+navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => { const sw = r.active || r.installing || r.waiting; if (!sw || !sw.scriptURL.endsWith('/push-sw.js')) r.unregister(); })).catch(() => {});
 if (window.caches) caches.keys().then((keys) => keys.forEach((k) => caches.delete(k))).catch(() => {});
 }
 

@@ -72,6 +72,40 @@ $('#soundBtn').addEventListener('click', async () => {
   beep();
 });
 
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
+}
+$('#pushBtn').addEventListener('click', async () => {
+  const btn = $('#pushBtn');
+  try {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      alert('這台裝置不支援推播。iPhone 請先把後台「加入主畫面」，再從主畫面圖示開啟後台，按開啟推播通知。');
+      return;
+    }
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') { alert('通知權限被拒絕，請到手機設定允許一品湯通知。'); return; }
+    btn.disabled = true; btn.textContent = '設定推播中…';
+    const reg = await navigator.serviceWorker.register('/push-sw.js');
+    await navigator.serviceWorker.ready;
+    const { publicKey } = await api('/api/admin/push-key');
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) });
+    }
+    await api('/api/admin/push-subscribe', { method: 'POST', body: JSON.stringify({ subscription: sub.toJSON() }) });
+    btn.textContent = '推播通知已開啟';
+    const test = await api('/api/admin/push-test', { method: 'POST', body: '{}' });
+    alert(test.sent ? '推播設定成功，測試通知已送出。手機鎖著或切到其他 App 也會收到新訂單通知。' : '訂閱已儲存，但測試通知沒送達，請確認手機通知設定。');
+  } catch (err) {
+    alert('推播設定失敗：' + err.message + '。iPhone 請先把後台加入主畫面，再從圖示開啟設定。');
+    btn.textContent = '開啟推播通知';
+  }
+  btn.disabled = false;
+});
+
 function fmtTime(iso) {
   return new Intl.DateTimeFormat('zh-TW', {
     timeZone: 'Asia/Taipei', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
