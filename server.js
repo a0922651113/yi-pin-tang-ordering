@@ -363,6 +363,7 @@ async function handleApi(req, res, pathname, query) {
     const time = cleanStr(body.time, 40);
     const note = cleanStr(body.note, 200);
     const fulfillment = body.fulfillment === 'delivery' ? 'delivery' : body.fulfillment === 'pickup' ? 'pickup' : '';
+    const paymentMethod = ['cash', 'linepay', 'jkopay'].includes(body.paymentMethod) ? body.paymentMethod : 'cash';
     const address = cleanStr(body.address, 120);
     if (!name) return sendJson(res, 400, { error: '請填寫姓名' });
     if (!/^[0-9+\-() ]+$/.test(phone) || phone.replace(/\D/g, '').length < 8) {
@@ -414,7 +415,7 @@ async function handleApi(req, res, pathname, query) {
           orderNumber: mmdd + '-' + String(seq).padStart(4, '0'),
           createdAt: now.toISOString(),
           status: 'new',
-          fulfillment, name, phone, time, address, note,
+          fulfillment, paymentMethod, name, phone, time, address, note,
           items: lines, subtotal: total,
           distanceKm: deliveryQuote.distanceKm,
           deliveryFee: deliveryFeeForKm(deliveryQuote.distanceKm, total),

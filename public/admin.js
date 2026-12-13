@@ -90,6 +90,7 @@ async function loadOrders() {
       ${o.items.map((l) => `<div class="line-row"><span>${esc(l.name)} × ${l.qty}` +
         (l.noodleQty ? `<br><span class="small">含 ${l.noodleQty} 碗加麵（+${money(l.noodlePrice)}／碗）</span>` : '') +
         `</span><span>${money(l.lineTotal)}</span></div>`).join('')}
+      <div class="small">付款方式：${{ cash: '現金付款', linepay: 'LINE Pay', jkopay: '街口支付' }[o.paymentMethod] || '現金付款'}</div>
       ${o.note ? `<div class="small">備註：${esc(o.note)}</div>` : ''}
       ${o.fulfillment === 'delivery' ? `<div class="line-row"><span>外送費（距離約 ${o.distanceKm || 0} 公里）</span><span>${money(o.deliveryFee || 0)}</span></div>` : ''}
       <div class="grand"><span>總金額</span><span>${money(o.total)}</span></div>

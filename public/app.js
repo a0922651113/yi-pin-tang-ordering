@@ -8,6 +8,8 @@ let menuItems = [];
 let noodlePrice = 25;
 let activeCat = 'all';
 let fulfillment = 'pickup';
+let paymentMethod = 'cash';
+const PAYMENT_LABEL = { cash: '現金付款', linepay: 'LINE Pay', jkopay: '街口支付' };
 let deliveryQuote = null;
 let orderingPaused = false; // {distanceKm, deliveryFee}
 const cart = new Map(); // itemId -> {qty, noodleQty}
@@ -170,6 +172,13 @@ show('checkoutView');
 });
 $('#backBtn').addEventListener('click', () => show('menuView'));
 
+$('#paymentSeg').addEventListener('click', (e) => {
+const btn = e.target.closest('button[data-value]');
+if (!btn) return;
+paymentMethod = btn.dataset.value;
+document.querySelectorAll('#paymentSeg button').forEach((b) => b.classList.toggle('active', b === btn));
+$('#paymentNote').textContent = paymentMethod === 'cash'? '取餐或外送到達時以現金付款。': '取餐或外送到達時，掃店家 ' + PAYMENT_LABEL[paymentMethod] + ' QR Code 付款。';
+});
 $('#fulfillmentSeg').addEventListener('click', (e) => {
 const btn = e.target.closest('button[data-value]');
 if (!btn) return;
@@ -197,6 +206,7 @@ lines.push(`${l.name} × ${l.qty}` + (l.noodleQty? `（含 ${l.noodleQty} 碗加
 }
 if (order.fulfillment === 'delivery') lines.push(`外送費：$${order.deliveryFee || 0}（距離約 ${order.distanceKm || 0} 公里）`);
 lines.push('---', '總金額：$' + order.total);
+lines.push('付款方式：' + (PAYMENT_LABEL[order.paymentMethod] || '現金付款'));
 lines.push('備註：' + (order.note || '無'));
 return lines.join('\n');
 }
@@ -214,6 +224,7 @@ phone: $('#phone').value.trim(),
 time: (fulfillment === 'delivery'? $('#timeSelect').value: $('#timeInput').value.trim()),
 address: $('#address').value.trim(),
 note: $('#note').value.trim(),
+paymentMethod,
 items,
 };
 $('#submitBtn').disabled = true;

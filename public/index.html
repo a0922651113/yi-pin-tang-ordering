@@ -62,6 +62,15 @@
     <div class="field"><label for="phone">電話</label><input id="phone" required inputmode="tel" autocomplete="tel" placeholder="例如：0912345678"></div>
     <div class="field"><label for="timeInput" id="timeLabel">希望取餐時間</label><input id="timeInput" required placeholder="例如：今天 18:30"><select id="timeSelect" class="hidden"></select></div>
     <div class="field hidden" id="addressField"><label for="address">外送地址</label><input id="address" autocomplete="street-address" placeholder="請填完整地址"></div>
+    <div class="field">
+      <label>付款方式</label>
+      <div class="seg" id="paymentSeg">
+        <button type="button" data-value="cash" class="active">現金付款</button>
+        <button type="button" data-value="linepay">LINE Pay</button>
+        <button type="button" data-value="jkopay">街口支付</button>
+      </div>
+      <p class="small" id="paymentNote"></p>
+    </div>
     <div class="field"><label for="note">備註（選填）</label><textarea id="note" rows="2" placeholder="例如：不要香菜、湯少鹽"></textarea></div>
     <div class="error hidden" id="formError"></div>
     <button class="btn btn-red" style="width:100%;justify-content:center;font-size:18px;padding:15px" type="submit" id="submitBtn">送出訂單</button>
