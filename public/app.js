@@ -257,7 +257,9 @@ $('#installClose').addEventListener('click', () => $('#installModal').classList.
 $('#installModal').addEventListener('click', (e) => { if (e.target.id === 'installModal') e.target.classList.add('hidden');});
 
 if ('serviceWorker' in navigator) {
-window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+// 清除舊版快取，確保正式連結永遠載入最新版
+navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister())).catch(() => {});
+if (window.caches) caches.keys().then((keys) => keys.forEach((k) => caches.delete(k))).catch(() => {});
 }
 
 fetch('/api/menu').then((r) => r.json()).then((data) => {
