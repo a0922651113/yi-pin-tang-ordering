@@ -33,6 +33,25 @@ const TRANSITIONS = {
 };
 
 // ---------- 初始菜單（店內價 + Uber Eats 補回品項，共 59 道） ----------
+// 商品照片（來源：店家 Uber Eats 頁面，2026-12-13 擷取）
+const SEED_PHOTOS = {
+  '剝皮辣椒雞湯': 'https://tb-static.uber.com/prod/image-proc/processed_images/7113ee41ac2598f727e138b2297c30aa/4218ca1d09174218364162cd0b1a8cc1.jpeg',
+  '四物燉雞湯': 'https://tb-static.uber.com/prod/image-proc/processed_images/91a8e2dd5aaebfe4ce102ec4ebbc0816/4218ca1d09174218364162cd0b1a8cc1.jpeg',
+  '百合蓮子排骨湯': 'https://tb-static.uber.com/prod/image-proc/processed_images/3f3f36f6e853ff98d190ba865cb8c254/4218ca1d09174218364162cd0b1a8cc1.jpeg',
+  '米糕': 'https://tb-static.uber.com/prod/image-proc/processed_images/47b82885d55bb57a8ed8a6d097b741a8/4218ca1d09174218364162cd0b1a8cc1.jpeg',
+  '臭臭炸醬麵': 'https://tb-static.uber.com/prod/image-proc/processed_images/d448296fce1af412e6acf5bd74c19846/4218ca1d09174218364162cd0b1a8cc1.jpeg',
+  '山藥燉排骨湯': 'https://tb-static.uber.com/prod/image-proc/processed_images/33c7e3d14ea028ed44f9b04e813fdb37/3093d07d5a810674a6d7adf26679874b.jpeg',
+  '招牌炸豆腐': 'https://tb-static.uber.com/prod/image-proc/processed_images/154973525a58d59c4c04a96f682e49c9/4218ca1d09174218364162cd0b1a8cc1.jpeg',
+  '茶碗蒸': 'https://tb-static.uber.com/prod/image-proc/processed_images/a6d5a39cd827a108ffdd8b1e0db6e3e7/3093d07d5a810674a6d7adf26679874b.jpeg',
+  '燙青菜': 'https://tb-static.uber.com/prod/image-proc/processed_images/da7a44ecaca282022dfaf9f6ff473619/3093d07d5a810674a6d7adf26679874b.jpeg',
+  '涼拌小黃瓜': 'https://tb-static.uber.com/prod/image-proc/processed_images/13ee7d4b7229fde4c195c93f33de439e/3093d07d5a810674a6d7adf26679874b.jpeg',
+  '涼拌海帶根': 'https://tb-static.uber.com/prod/image-proc/processed_images/e6f3711e502f3efe150939f922a8073e/3093d07d5a810674a6d7adf26679874b.jpeg',
+  '蜜汁豆乾': 'https://tb-static.uber.com/prod/image-proc/processed_images/00c7102be157d97b09f686328c57abee/3093d07d5a810674a6d7adf26679874b.jpeg',
+  '肉燥飯': 'https://tb-static.uber.com/prod/image-proc/processed_images/b470aeb47c19b5162dc9a320755b85fb/3093d07d5a810674a6d7adf26679874b.jpeg',
+  '臭臭飯': 'https://tb-static.uber.com/prod/image-proc/processed_images/56994c359bf270db3791fada528eb901/3093d07d5a810674a6d7adf26679874b.jpeg',
+  '炸雞腿飯': 'https://tb-static.uber.com/prod/image-proc/processed_images/ee8db94afd46a2d8055bf549b253d919/3093d07d5a810674a6d7adf26679874b.jpeg',
+};
+
 function seedMenu() {
   const raw = [
     // [分類, 名稱, 價格, 標籤]
@@ -73,6 +92,7 @@ function seedMenu() {
     category, name, price, tags,
     canAddNoodle: category === 'soup',
     available: true,
+    photo: SEED_PHOTOS[name] || '',
     sort: i,
   }));
 }
@@ -101,6 +121,7 @@ function loadDb() {
       if (parsed && Array.isArray(parsed.menuItems) && Array.isArray(parsed.orders)) {
         db = Object.assign(defaultDb(), parsed);
         db.settings = Object.assign({ noodlePrice: 25, orderingPaused: false }, parsed.settings || {});
+        for (const item of db.menuItems) if (!item.photo && SEED_PHOTOS[item.name]) item.photo = SEED_PHOTOS[item.name];
         return;
       }
       throw new Error('db.json 格式不正確');
