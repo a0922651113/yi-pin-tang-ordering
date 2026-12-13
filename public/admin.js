@@ -48,11 +48,27 @@ function notifyNew(count) {
   if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
 }
 $('#notifyClose').addEventListener('click', () => $('#notifyBanner').classList.add('hidden'));
+let wakeLock = null;
+async function keepScreenAwake() {
+  try {
+    if ('wakeLock' in navigator && !wakeLock) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    }
+  } catch (e) { /* 不支援就略過 */ }
+}
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState === 'visible') {
+    if (soundEnabled) { keepScreenAwake(); if (audioCtx) audioCtx.resume().catch(() => {}); }
+    loadOrders().catch(() => {});
+  }
+});
 $('#soundBtn').addEventListener('click', async () => {
   audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
   await audioCtx.resume();
   soundEnabled = true;
-  $('#soundBtn').textContent = '提示音已開啟';
+  $('#soundBtn').textContent = '提示音已開啟・螢幕保持亮著';
+  keepScreenAwake();
   beep();
 });
 
