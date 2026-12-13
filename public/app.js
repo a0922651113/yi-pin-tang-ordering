@@ -8,7 +8,8 @@ let menuItems = [];
 let noodlePrice = 25;
 let activeCat = 'all';
 let fulfillment = 'pickup';
-let deliveryQuote = null; // {distanceKm, deliveryFee}
+let deliveryQuote = null;
+let orderingPaused = false; // {distanceKm, deliveryFee}
 const cart = new Map(); // itemId -> {qty, noodleQty}
 
 function tagHtml(tags) {
@@ -71,7 +72,8 @@ function updateCartBar() {
 const { count, total} = cartTotals();
 $('#cartCount').textContent = count? `已選 ${count} 份`: '尚未選餐';
 $('#cartBarTotal').textContent = money(total);
-$('#checkoutBtn').disabled = count === 0;
+$('#checkoutBtn').disabled = count === 0 || orderingPaused;
+$('#checkoutBtn').textContent = orderingPaused? '暫停點餐中': '查看購物車・結帳';
 }
 
 $('#menuList').addEventListener('click', (e) => {
@@ -293,5 +295,7 @@ buildTimeSlots();
 fetch('/api/menu').then((r) => r.json()).then((data) => {
 menuItems = data.items;
 noodlePrice = data.noodlePrice;
+orderingPaused = !!data.orderingPaused;
+$('#pausedBanner').classList.toggle('hidden', !orderingPaused);
 renderMenu();
 }).catch(() => { $('#menuList').innerHTML = '<p class="error">菜單載入失敗，請重新整理頁面。</p>';});

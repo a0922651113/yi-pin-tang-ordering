@@ -36,6 +36,11 @@
     </div>
 
     <section id="ordersView">
+      <div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <strong id="pauseStatus">點餐狀態載入中…</strong>
+        <button class="btn btn-red" id="pauseBtn" type="button">暫停點餐</button>
+        <span class="small">暫停後客人頁會顯示暫停點餐，無法送出訂單。</span>
+      </div>
       <div class="stats">
         <div class="stat"><div class="num" id="statTodayCount">0</div><div class="lbl">今日訂單</div></div>
         <div class="stat"><div class="num" id="statTodayRevenue">$0</div><div class="lbl">今日營業額</div></div>

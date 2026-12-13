@@ -123,10 +123,33 @@ $('#statusTabs').addEventListener('click', (e) => {
 
 // ---------- 菜單管理 ----------
 let menuItems = [];
+let orderingPaused = false;
+function renderPause() {
+  $('#pauseStatus').textContent = orderingPaused ? '目前狀態：暫停點餐中' : '目前狀態：開放點餐';
+  $('#pauseBtn').textContent = orderingPaused ? '恢復點餐' : '暫停點餐';
+}
+async function loadPause() {
+  const data = await api('/api/admin/menu');
+  orderingPaused = !!data.orderingPaused;
+  renderPause();
+}
+$('#pauseBtn').addEventListener('click', async () => {
+  const next = !orderingPaused;
+  if (next && !confirm('確定要暫停點餐嗎？客人將無法送出訂單。')) return;
+  $('#pauseBtn').disabled = true;
+  try {
+    const data = await api('/api/admin/settings', { method: 'PUT', body: JSON.stringify({ orderingPaused: next }) });
+    orderingPaused = !!data.settings.orderingPaused;
+    renderPause();
+  } catch (err) { alert(err.message); }
+  $('#pauseBtn').disabled = false;
+});
 async function loadMenu() {
   const data = await api('/api/admin/menu');
   menuItems = data.items;
   $('#noodlePrice').value = data.noodlePrice;
+  orderingPaused = !!data.orderingPaused;
+  renderPause();
   renderMenuManage();
 }
 function renderMenuManage() {
@@ -226,6 +249,7 @@ async function enterAdmin() {
   $('#loginForm').classList.add('hidden');
   $('#adminMain').classList.remove('hidden');
   await loadOrders();
+  loadPause().catch(() => {});
   clearInterval(pollTimer);
   pollTimer = setInterval(() => loadOrders().catch(() => {}), 4000);
 }

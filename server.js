@@ -81,7 +81,7 @@ function defaultDb() {
   return {
     version: 1,
     seeded: true,
-    settings: { noodlePrice: 25 },
+    settings: { noodlePrice: 25, orderingPaused: false },
     menuItems: seedMenu(),
     orders: [],
     orderSeqByDate: {},
@@ -100,7 +100,7 @@ function loadDb() {
       const parsed = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
       if (parsed && Array.isArray(parsed.menuItems) && Array.isArray(parsed.orders)) {
         db = Object.assign(defaultDb(), parsed);
-        db.settings = Object.assign({ noodlePrice: 25 }, parsed.settings || {});
+        db.settings = Object.assign({ noodlePrice: 25, orderingPaused: false }, parsed.settings || {});
         return;
       }
       throw new Error('db.json 格式不正確');
@@ -311,6 +311,7 @@ async function handleApi(req, res, pathname, query) {
     return sendJson(res, 200, {
       items: db.menuItems.slice().sort((a, b) => a.sort - b.sort),
       noodlePrice: db.settings.noodlePrice,
+      orderingPaused: !!db.settings.orderingPaused,
       categories: CATEGORIES,
     });
   }
@@ -328,6 +329,7 @@ async function handleApi(req, res, pathname, query) {
   }
 
   if (pathname === '/api/orders' && method === 'POST') {
+    if (db.settings.orderingPaused) return sendJson(res, 403, { error: '店家暫停點餐中，請稍後再試或來電 04-2462-0010' });
     const body = await readBody(req);
     const name = cleanStr(body.name, 40);
     const phone = cleanStr(body.phone, 20);
@@ -466,6 +468,7 @@ async function handleApi(req, res, pathname, query) {
       return sendJson(res, 200, {
         items: db.menuItems.slice().sort((a, b) => a.sort - b.sort),
         noodlePrice: db.settings.noodlePrice,
+        orderingPaused: !!db.settings.orderingPaused,
         categories: CATEGORIES,
       });
     }
@@ -513,10 +516,14 @@ async function handleApi(req, res, pathname, query) {
     }
     if (pathname === '/api/admin/settings' && method === 'PUT') {
       const body = await readBody(req);
-      if (!isInt(body.noodlePrice) || body.noodlePrice < 0 || body.noodlePrice > 1000) {
+      if (body.noodlePrice !== undefined && (!isInt(body.noodlePrice) || body.noodlePrice < 0 || body.noodlePrice > 1000)) {
         return sendJson(res, 400, { error: '加麵價格必須是 0 以上的整數' });
       }
-      const settings = await mutate((d) => { d.settings.noodlePrice = body.noodlePrice; return d.settings; });
+      const settings = await mutate((d) => {
+        if (body.noodlePrice !== undefined) d.settings.noodlePrice = body.noodlePrice;
+        if (body.orderingPaused !== undefined) d.settings.orderingPaused = !!body.orderingPaused;
+        return d.settings;
+      });
       return sendJson(res, 200, { settings });
     }
   }
