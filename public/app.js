@@ -44,7 +44,7 @@ for (const item of items) {
 const sel = cart.get(item.id) || { qty: 0, noodleQty: 0};
 html += `<div class="item ${item.available? '': 'soldout'}" data-id="${item.id}">
 <div class="item-head">
-<div class="item-name">${esc(item.name)}${tagHtml(item.tags)}${item.available? '': ' <span class="soldout-label">售完</span>'}</div>
+<div class="item-name">${item.photo? `<button type="button" data-photo="${item.id}" style="background:none;border:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer">${esc(item.name)} <span class="small" style="color:#b22222">看照片</span></button>`: esc(item.name)}${tagHtml(item.tags)}${item.available? '': ' <span class="soldout-label">售完</span>'}</div>
 <div class="price">${money(item.price)}</div>
 </div>
 <div class="qty-row">
@@ -77,6 +77,17 @@ $('#checkoutBtn').textContent = orderingPaused? '暫停點餐中': '查看購物
 }
 
 $('#menuList').addEventListener('click', (e) => {
+const photoBtn = e.target.closest('button[data-photo]');
+if (photoBtn) {
+const item = menuItems.find((m) => m.id === photoBtn.dataset.photo);
+if (item && item.photo) {
+$('#photoTitle').textContent = item.name;
+$('#photoImg').src = item.photo;
+$('#photoImg').alt = item.name;
+$('#photoModal').classList.remove('hidden');
+}
+return;
+}
 const btn = e.target.closest('button[data-act]');
 if (!btn || btn.disabled) return;
 const id = btn.closest('.item').dataset.id;
@@ -261,6 +272,8 @@ steps = '<ol><li>用 Chrome 開啟本頁</li><li>點右上角「⋮」選單</li
 $('#installSteps').innerHTML = steps;
 $('#installModal').classList.remove('hidden');
 });
+$('#photoClose').addEventListener('click', () => $('#photoModal').classList.add('hidden'));
+$('#photoModal').addEventListener('click', (e) => { if (e.target.id === 'photoModal') e.target.classList.add('hidden'); });
 $('#installClose').addEventListener('click', () => $('#installModal').classList.add('hidden'));
 $('#installModal').addEventListener('click', (e) => { if (e.target.id === 'installModal') e.target.classList.add('hidden');});
 

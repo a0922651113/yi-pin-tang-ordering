@@ -250,6 +250,12 @@ function validateMenuInput(body, partial) {
     if (!Array.isArray(body.tags)) throw new Error('標籤格式不正確');
     out.tags = body.tags.map((t) => cleanStr(t, 12)).filter(Boolean).slice(0, 5);
   }
+  if (body.photo !== undefined) {
+    const photo = typeof body.photo === 'string' ? body.photo.trim() : '';
+    if (photo && !/^(https?:\/\/|\/|data:image\/(jpeg|png|webp);base64,)/.test(photo)) throw new Error('照片格式不正確');
+    if (photo.length > 900000) throw new Error('照片檔案太大，請用較小的照片');
+    out.photo = photo;
+  }
   if (body.available !== undefined) out.available = Boolean(body.available);
   if (body.canAddNoodle !== undefined) out.canAddNoodle = Boolean(body.canAddNoodle);
   return out;

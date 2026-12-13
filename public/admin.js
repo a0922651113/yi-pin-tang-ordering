@@ -169,6 +169,10 @@ function renderMenuManage() {
         <label class="small"><input type="checkbox" class="f-available" ${m.available ? 'checked' : ''}> 供應中（取消勾選＝售完）</label>
       </div>
       <div class="menu-row-actions">
+        <label class="btn btn-ghost" style="cursor:pointer">上傳照片<input type="file" accept="image/*" class="f-photo-file" style="display:none"></label>
+        <span class="small">${m.photo ? '已有照片，客人點品名可看' : '尚無照片'}</span>
+      </div>
+      <div class="menu-row-actions">
         <button class="btn btn-red" data-act="save" type="button">儲存</button>
         <button class="btn btn-ghost" data-act="delete" type="button">刪除品項</button>
         <span class="small msg"></span>
@@ -176,6 +180,31 @@ function renderMenuManage() {
     </div>`).join('') : '<p class="small">找不到品項。</p>';
 }
 $('#menuSearch').addEventListener('input', renderMenuManage);
+$('#menuManageList').addEventListener('change', async (e) => {
+  const input = e.target.closest('.f-photo-file');
+  if (!input || !input.files.length) return;
+  const row = input.closest('.item');
+  const id = row.dataset.id;
+  const msg = row.querySelector('.msg');
+  try {
+    const dataUrl = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 800 / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = reject;
+      img.src = URL.createObjectURL(input.files[0]);
+    });
+    await api('/api/admin/menu/' + id, { method: 'PUT', body: JSON.stringify({ photo: dataUrl }) });
+    msg.textContent = '照片已上傳';
+    await loadMenu();
+  } catch (err) { msg.textContent = err.message || '照片上傳失敗'; }
+});
 $('#menuManageList').addEventListener('click', async (e) => {
   const btn = e.target.closest('button[data-act]');
   if (!btn) return;
