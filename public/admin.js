@@ -124,6 +124,7 @@ $('#statusTabs').addEventListener('click', (e) => {
 
 // ---------- 菜單管理 ----------
 let menuItems = [];
+let menuCatFilter = '';
 let orderingPaused = false;
 function renderPause() {
   $('#pauseStatus').textContent = orderingPaused ? '目前狀態：暫停點餐中' : '目前狀態：開放點餐';
@@ -155,7 +156,7 @@ async function loadMenu() {
 }
 function renderMenuManage() {
   const keyword = $('#menuSearch').value.trim();
-  const items = menuItems.filter((m) => !keyword || m.name.includes(keyword));
+  const items = menuItems.filter((m) => (!menuCatFilter || m.category === menuCatFilter) && (!keyword || m.name.includes(keyword)));
   $('#menuManageList').innerHTML = items.length ? items.map((m) => `
     <div class="item" data-id="${m.id}">
       <div class="menu-edit">
@@ -181,6 +182,13 @@ function renderMenuManage() {
     </div>`).join('') : '<p class="small">找不到品項。</p>';
 }
 $('#menuSearch').addEventListener('input', renderMenuManage);
+$('#menuCatTabs').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-cat]');
+  if (!btn) return;
+  menuCatFilter = btn.dataset.cat;
+  document.querySelectorAll('#menuCatTabs .tab').forEach((t) => t.classList.toggle('active', t === btn));
+  renderMenuManage();
+});
 $('#menuManageList').addEventListener('change', async (e) => {
   const input = e.target.closest('.f-photo-file');
   if (!input || !input.files.length) return;
