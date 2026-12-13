@@ -271,9 +271,10 @@ function loginFailed(ip) {
 
 // ---------- 外送距離與運費（免費地圖服務：OpenStreetMap + OSRM） ----------
 const STORE = { lat: 24.18418, lon: 120.62606 }; // 台中市西屯區安和路200號
-function deliveryFeeForKm(km) {
-  if (km <= 1) return 0;
-  return Math.ceil(km - 1) * 15; // 超過1公里，每多1公里（不足1公里以1公里計）加15元
+function deliveryFeeForKm(km, subtotal) {
+  if (subtotal >= 1000) return 0; // 訂單滿1000元免運費
+  if (km <= 1) return 0; // 1公里內免費
+  return Math.ceil((km - 1) / 2) * 20; // 1-3公里20元、3-5公里40元、5-7公里60元、7-9公里80元，超過9公里每2公里再加20元
 }
 async function fetchJson(url) {
   const ctrl = new AbortController();
@@ -284,7 +285,7 @@ async function fetchJson(url) {
     return await r.json();
   } finally { clearTimeout(timer); }
 }
-async function quoteDelivery(address) {
+async function quoteDelivery(address, subtotal) {
   const q = address.includes('台中') ? address : '台中市' + address;
   let lat, lon;
   const arc = await fetchJson('https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&maxLocations=1&countryCode=TWN&singleLine=' + encodeURIComponent(q));
@@ -298,7 +299,8 @@ async function quoteDelivery(address) {
   const route = await fetchJson(`https://router.project-osrm.org/route/v1/driving/${STORE.lon},${STORE.lat};${lon},${lat}?overview=false`);
   if (!route.routes || !route.routes.length) throw new Error('無法計算外送距離，請來電店家確認');
   const km = route.routes[0].distance / 1000;
-  return { distanceKm: Math.round(km * 10) / 10, deliveryFee: deliveryFeeForKm(km) };
+  const distanceKm = Math.round(km * 10) / 10;
+  return { distanceKm, deliveryFee: deliveryFeeForKm(distanceKm, subtotal || 0), freeShipping: (subtotal || 0) >= 1000 };
 }
 
 // ---------- API ----------
@@ -318,7 +320,7 @@ async function handleApi(req, res, pathname, query) {
     const address = cleanStr(body.address, 120);
     if (!address) return sendJson(res, 400, { error: '請填寫外送地址' });
     try {
-      const quote = await quoteDelivery(address);
+      const quote = await quoteDelivery(address, Number(body.subtotal) || 0);
       return sendJson(res, 200, quote);
     } catch (err) {
       return sendJson(res, 400, { error: err.message });
@@ -385,8 +387,9 @@ async function handleApi(req, res, pathname, query) {
           status: 'new',
           fulfillment, name, phone, time, address, note,
           items: lines, subtotal: total,
-          distanceKm: deliveryQuote.distanceKm, deliveryFee: deliveryQuote.deliveryFee,
-          total: total + deliveryQuote.deliveryFee,
+          distanceKm: deliveryQuote.distanceKm,
+          deliveryFee: deliveryFeeForKm(deliveryQuote.distanceKm, total),
+          total: total + deliveryFeeForKm(deliveryQuote.distanceKm, total),
         };
         d.orders.push(order);
         return order;

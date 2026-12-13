@@ -122,8 +122,8 @@ const fee = fulfillment === 'delivery' && deliveryQuote? deliveryQuote.deliveryF
 $('#cartTotal').textContent = money(subtotal + fee);
 if (fulfillment !== 'delivery') { $('#deliveryFeeNote').textContent = ''; return; }
 $('#deliveryFeeNote').textContent = deliveryQuote
-? `外送距離約 ${deliveryQuote.distanceKm} 公里，運費 ${deliveryQuote.deliveryFee === 0? '免費（1公里內）': money(deliveryQuote.deliveryFee)}（1公里內免費，超過每多1公里加$15），已含在總金額內。`
-: '填寫外送地址後會自動計算運費：1公里內免費，超過每多1公里加$15。';
+? `外送距離約 ${deliveryQuote.distanceKm} 公里，運費 ${deliveryQuote.deliveryFee === 0? '免費': money(deliveryQuote.deliveryFee)}（1公里內免費，1-3公里$20、3-5公里$40、5-7公里$60、7-9公里$80，滿$1000免運費），已含在總金額內。`
+: '填寫外送地址後會自動計算運費：1公里內免費，1-3公里$20、3-5公里$40、5-7公里$60、7-9公里$80，滿$1000免運費。';
 }
 async function refreshDeliveryQuote() {
 if (fulfillment !== 'delivery') { deliveryQuote = null; updateCheckoutTotals(); return; }
@@ -131,7 +131,7 @@ const address = $('#address').value.trim();
 if (!address) { deliveryQuote = null; updateCheckoutTotals(); return; }
 $('#deliveryFeeNote').textContent = '計算外送距離中…';
 try {
-const res = await fetch('/api/delivery-quote', { method: 'POST', headers: { 'Content-Type': 'application/json'}, body: JSON.stringify({ address })});
+const res = await fetch('/api/delivery-quote', { method: 'POST', headers: { 'Content-Type': 'application/json'}, body: JSON.stringify({ address, subtotal: cartTotals().total })});
 const data = await res.json();
 if (!res.ok) throw new Error(data.error || '地址無法辨識');
 deliveryQuote = data;
@@ -146,6 +146,7 @@ $('#address').addEventListener('change', refreshDeliveryQuote);
 $('#checkoutBtn').addEventListener('click', () => {
 $('#cartLines').innerHTML = cartLinesHtml();
 updateCheckoutTotals();
+refreshDeliveryQuote();
 show('checkoutView');
 });
 $('#backBtn').addEventListener('click', () => show('menuView'));
