@@ -1,0 +1,252 @@
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (n) => '$' + Number(n).toLocaleString('zh-TW');
+const CAT_LABEL = { soup: '湯品', side: '小菜', main: '主食' };
+const STATUS_LABEL = { new: '新訂單', accepted: '已接單', preparing: '製作中', completed: '已完成', cancelled: '已取消' };
+const NEXT_ACTION = {
+  new: [{ status: 'accepted', label: '接單' }, { status: 'cancelled', label: '取消訂單' }],
+  accepted: [{ status: 'preparing', label: '開始製作' }, { status: 'cancelled', label: '取消訂單' }],
+  preparing: [{ status: 'completed', label: '完成訂單' }, { status: 'cancelled', label: '取消訂單' }],
+  completed: [], cancelled: [],
+};
+
+let statusFilter = '';
+let knownOrderIds = null; // null = 尚未首次載入
+let audioCtx = null;
+let soundEnabled = false;
+
+async function api(path, options) {
+  const res = await fetch(path, Object.assign({ headers: { 'Content-Type': 'application/json' } }, options || {}));
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || '操作失敗');
+  return data;
+}
+
+function beep() {
+  if (!soundEnabled || !audioCtx) return;
+  const now = audioCtx.currentTime;
+  [0, 0.25, 0.5].forEach((offset) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.25, now + offset);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.2);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(now + offset);
+    osc.stop(now + offset + 0.22);
+  });
+}
+
+function notifyNew(count) {
+  const banner = $('#notifyBanner');
+  $('#notifyText').textContent = `有 ${count} 筆新訂單進來了！`;
+  banner.classList.remove('hidden', 'blink');
+  void banner.offsetWidth;
+  banner.classList.add('blink');
+  beep();
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+}
+$('#notifyClose').addEventListener('click', () => $('#notifyBanner').classList.add('hidden'));
+$('#soundBtn').addEventListener('click', async () => {
+  audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+  await audioCtx.resume();
+  soundEnabled = true;
+  $('#soundBtn').textContent = '提示音已開啟';
+  beep();
+});
+
+function fmtTime(iso) {
+  return new Intl.DateTimeFormat('zh-TW', {
+    timeZone: 'Asia/Taipei', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
+  }).format(new Date(iso));
+}
+
+async function loadOrders() {
+  const data = await api('/api/admin/orders' + (statusFilter ? '?status=' + statusFilter : ''));
+  const all = statusFilter ? (await api('/api/admin/orders')).orders : data.orders;
+  const newOnes = all.filter((o) => o.status === 'new');
+  if (knownOrderIds !== null) {
+    const fresh = newOnes.filter((o) => !knownOrderIds.has(o.id));
+    if (fresh.length) notifyNew(fresh.length);
+  }
+  knownOrderIds = new Set(all.map((o) => o.id));
+  $('#statTodayCount').textContent = data.stats.todayCount;
+  $('#statTodayRevenue').textContent = money(data.stats.todayRevenue);
+  $('#statNew').textContent = data.stats.newCount;
+  const badge = $('#newBadge');
+  badge.textContent = data.stats.newCount;
+  badge.classList.toggle('hidden', data.stats.newCount === 0);
+  document.title = (data.stats.newCount ? `(${data.stats.newCount}) ` : '') + '一品湯 店家後台';
+
+  $('#orderList').innerHTML = data.orders.length ? data.orders.map((o) => `
+    <div class="order ${o.status === 'new' ? 'new' : ''}" data-id="${o.id}">
+      <div class="order-head">
+        <strong>${esc(o.orderNumber)}</strong>
+        <span class="status st-${o.status}">${STATUS_LABEL[o.status]}</span>
+      </div>
+      <div class="small">${fmtTime(o.createdAt)}・${o.fulfillment === 'delivery' ? '外送' : '自取'}・${esc(o.name)}・${esc(o.phone)}</div>
+      <div class="small">${o.fulfillment === 'delivery' ? '希望送達' : '希望取餐'}：${esc(o.time)}${o.address ? '・' + esc(o.address) : ''}</div>
+      ${o.items.map((l) => `<div class="line-row"><span>${esc(l.name)} × ${l.qty}` +
+        (l.noodleQty ? `<br><span class="small">含 ${l.noodleQty} 碗加麵（+${money(l.noodlePrice)}／碗）</span>` : '') +
+        `</span><span>${money(l.lineTotal)}</span></div>`).join('')}
+      ${o.note ? `<div class="small">備註：${esc(o.note)}</div>` : ''}
+      <div class="grand"><span>總金額${o.fulfillment === 'delivery' ? '（外送費另計）' : ''}</span><span>${money(o.total)}</span></div>
+      <div class="order-actions">
+        ${(NEXT_ACTION[o.status] || []).map((a) =>
+          `<button class="btn ${a.status === 'cancelled' ? 'btn-ghost' : 'btn-red'}" data-next="${a.status}" type="button">${a.label}</button>`).join('')}
+        <a class="btn btn-ghost" href="tel:${esc(o.phone.replace(/[^0-9+]/g, ''))}">打給客人</a>
+      </div>
+    </div>`).join('') : '<p class="small">目前沒有符合的訂單。</p>';
+}
+
+$('#orderList').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-next]');
+  if (!btn) return;
+  const id = btn.closest('.order').dataset.id;
+  if (btn.dataset.next === 'cancelled' && !confirm('確定要取消這筆訂單嗎？')) return;
+  btn.disabled = true;
+  try {
+    await api('/api/admin/orders/' + id, { method: 'PATCH', body: JSON.stringify({ status: btn.dataset.next }) });
+    await loadOrders();
+  } catch (err) { alert(err.message); btn.disabled = false; }
+});
+
+$('#statusTabs').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-status]');
+  if (!btn) return;
+  statusFilter = btn.dataset.status;
+  document.querySelectorAll('#statusTabs .tab').forEach((t) => t.classList.toggle('active', t === btn));
+  loadOrders().catch((err) => alert(err.message));
+});
+
+// ---------- 菜單管理 ----------
+let menuItems = [];
+async function loadMenu() {
+  const data = await api('/api/admin/menu');
+  menuItems = data.items;
+  $('#noodlePrice').value = data.noodlePrice;
+  renderMenuManage();
+}
+function renderMenuManage() {
+  const keyword = $('#menuSearch').value.trim();
+  const items = menuItems.filter((m) => !keyword || m.name.includes(keyword));
+  $('#menuManageList').innerHTML = items.length ? items.map((m) => `
+    <div class="item" data-id="${m.id}">
+      <div class="menu-edit">
+        <input class="f-name" value="${esc(m.name)}" aria-label="品項名稱">
+        <input class="f-price" type="number" min="0" step="1" value="${m.price}" aria-label="價格">
+        <select class="f-category" aria-label="分類">
+          ${Object.entries(CAT_LABEL).map(([v, l]) => `<option value="${v}" ${m.category === v ? 'selected' : ''}>${l}</option>`).join('')}
+        </select>
+      </div>
+      <div class="menu-row-actions">
+        <input class="f-tags" value="${esc((m.tags || []).join(','))}" placeholder="標籤（逗號分隔）" style="flex:1;min-width:140px;padding:9px 11px;border:1px solid var(--line);border-radius:10px">
+        <label class="small"><input type="checkbox" class="f-available" ${m.available ? 'checked' : ''}> 供應中（取消勾選＝售完）</label>
+      </div>
+      <div class="menu-row-actions">
+        <button class="btn btn-red" data-act="save" type="button">儲存</button>
+        <button class="btn btn-ghost" data-act="delete" type="button">刪除品項</button>
+        <span class="small msg"></span>
+      </div>
+    </div>`).join('') : '<p class="small">找不到品項。</p>';
+}
+$('#menuSearch').addEventListener('input', renderMenuManage);
+$('#menuManageList').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  const row = btn.closest('.item');
+  const id = row.dataset.id;
+  const msg = row.querySelector('.msg');
+  btn.disabled = true;
+  try {
+    if (btn.dataset.act === 'delete') {
+      if (!confirm('確定要刪除這個品項嗎？舊訂單不受影響。')) { btn.disabled = false; return; }
+      await api('/api/admin/menu/' + id, { method: 'DELETE' });
+    } else {
+      const price = Number(row.querySelector('.f-price').value);
+      if (!Number.isInteger(price) || price < 0) throw new Error('價格必須是 0 以上的整數');
+      await api('/api/admin/menu/' + id, {
+        method: 'PUT',
+        body: JSON.stringify({
+          name: row.querySelector('.f-name').value.trim(),
+          price,
+          category: row.querySelector('.f-category').value,
+          tags: row.querySelector('.f-tags').value.split(/[,，]/).map((s) => s.trim()).filter(Boolean),
+          available: row.querySelector('.f-available').checked,
+        }),
+      });
+      msg.textContent = '已儲存，客人頁重新整理即生效';
+    }
+    await loadMenu();
+  } catch (err) { msg.textContent = err.message; btn.disabled = false; }
+});
+$('#addItemBtn').addEventListener('click', async () => {
+  const msg = $('#addItemMsg');
+  try {
+    const price = Number($('#newPrice').value);
+    if (!$('#newName').value.trim()) throw new Error('請填品項名稱');
+    if (!Number.isInteger(price) || price < 0) throw new Error('價格必須是 0 以上的整數');
+    await api('/api/admin/menu', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: $('#newName').value.trim(), price, category: $('#newCategory').value,
+        tags: $('#newTags').value.split(/[,，]/).map((s) => s.trim()).filter(Boolean),
+      }),
+    });
+    $('#newName').value = ''; $('#newPrice').value = ''; $('#newTags').value = '';
+    msg.textContent = '已新增';
+    await loadMenu();
+  } catch (err) { msg.textContent = err.message; }
+});
+$('#saveNoodlePrice').addEventListener('click', async () => {
+  const msg = $('#noodlePriceMsg');
+  try {
+    const noodlePrice = Number($('#noodlePrice').value);
+    if (!Number.isInteger(noodlePrice) || noodlePrice < 0) throw new Error('加麵價格必須是 0 以上的整數');
+    await api('/api/admin/settings', { method: 'PUT', body: JSON.stringify({ noodlePrice }) });
+    msg.textContent = '已儲存';
+  } catch (err) { msg.textContent = err.message; }
+});
+
+// ---------- 分頁切換 / 登入 ----------
+function switchTab(which) {
+  $('#tabOrders').classList.toggle('active', which === 'orders');
+  $('#tabMenu').classList.toggle('active', which === 'menu');
+  $('#ordersView').classList.toggle('hidden', which !== 'orders');
+  $('#menuView').classList.toggle('hidden', which !== 'menu');
+  if (which === 'menu') loadMenu().catch((err) => alert(err.message));
+}
+$('#tabOrders').addEventListener('click', () => switchTab('orders'));
+$('#tabMenu').addEventListener('click', () => switchTab('menu'));
+
+let pollTimer = null;
+async function enterAdmin() {
+  $('#loginForm').classList.add('hidden');
+  $('#adminMain').classList.remove('hidden');
+  await loadOrders();
+  clearInterval(pollTimer);
+  pollTimer = setInterval(() => loadOrders().catch(() => {}), 4000);
+}
+$('#loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errBox = $('#loginError');
+  errBox.classList.add('hidden');
+  try {
+    await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ password: $('#password').value }) });
+    await enterAdmin();
+  } catch (err) {
+    errBox.textContent = err.message;
+    errBox.classList.remove('hidden');
+  }
+});
+$('#logoutBtn').addEventListener('click', async () => {
+  await api('/api/admin/logout', { method: 'POST', body: '{}' }).catch(() => {});
+  clearInterval(pollTimer);
+  knownOrderIds = null;
+  $('#adminMain').classList.add('hidden');
+  $('#loginForm').classList.remove('hidden');
+});
+
+// 已有登入 cookie 時直接進後台
+api('/api/admin/me').then(enterAdmin).catch(() => {});

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>一品湯 店家後台</title>
+<meta name="theme-color" content="#652c12">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="notify-banner hidden" id="notifyBanner">
+  <span id="notifyText">有新訂單！</span>
+  <button class="btn btn-white" id="notifyClose" type="button">知道了</button>
+</div>
+<header class="admin-head">
+  <h1>一品湯 店家後台</h1>
+  <div class="small" style="color:#f0d9b5">訂單接單・菜單管理</div>
+</header>
+
+<main class="wrap" style="padding-bottom:40px">
+  <form class="card" id="loginForm">
+    <h3>店家登入</h3>
+    <div class="field"><label for="password">管理員密碼</label>
+      <input id="password" type="password" autocomplete="current-password" required></div>
+    <div class="error hidden" id="loginError"></div>
+    <button class="btn btn-red" style="width:100%;justify-content:center" type="submit">登入後台</button>
+  </form>
+
+  <div id="adminMain" class="hidden">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0">
+      <button class="tab active" id="tabOrders" type="button">訂單 <span class="badge hidden" id="newBadge">0</span></button>
+      <button class="tab" id="tabMenu" type="button">菜單管理</button>
+      <button class="btn btn-amber" id="soundBtn" type="button">開啟提示音</button>
+      <button class="btn btn-ghost" id="logoutBtn" type="button">登出</button>
+    </div>
+
+    <section id="ordersView">
+      <div class="stats">
+        <div class="stat"><div class="num" id="statTodayCount">0</div><div class="lbl">今日訂單</div></div>
+        <div class="stat"><div class="num" id="statTodayRevenue">$0</div><div class="lbl">今日營業額</div></div>
+        <div class="stat"><div class="num" id="statNew">0</div><div class="lbl">待處理新訂單</div></div>
+      </div>
+      <div class="tabs" id="statusTabs">
+        <button class="tab active" data-status="" type="button">全部</button>
+        <button class="tab" data-status="new" type="button">新訂單</button>
+        <button class="tab" data-status="accepted" type="button">已接單</button>
+        <button class="tab" data-status="preparing" type="button">製作中</button>
+        <button class="tab" data-status="completed" type="button">已完成</button>
+        <button class="tab" data-status="cancelled" type="button">已取消</button>
+      </div>
+      <div id="orderList" style="margin-top:14px"><p class="small">訂單載入中…</p></div>
+    </section>
+
+    <section id="menuView" class="hidden">
+      <div class="card">
+        <h3>加麵價格設定</h3>
+        <div class="field"><label for="noodlePrice">所有湯品加麵價格（元／碗）</label>
+          <input id="noodlePrice" type="number" min="0" step="1"></div>
+        <button class="btn btn-red" id="saveNoodlePrice" type="button">儲存加麵價格</button>
+        <span class="small" id="noodlePriceMsg"></span>
+      </div>
+      <div class="card">
+        <h3>新增品項</h3>
+        <div class="menu-edit">
+          <input id="newName" placeholder="品項名稱">
+          <input id="newPrice" type="number" min="0" step="1" placeholder="價格">
+          <select id="newCategory">
+            <option value="soup">湯品</option><option value="side">小菜</option><option value="main">主食</option>
+          </select>
+        </div>
+        <div class="field" style="margin-top:10px"><label for="newTags">標籤（選填，逗號分隔，例如：辣,可素）</label>
+          <input id="newTags" placeholder="辣"></div>
+        <button class="btn btn-red" id="addItemBtn" type="button">新增品項</button>
+        <span class="small" id="addItemMsg"></span>
+      </div>
+      <input class="search" id="menuSearch" type="search" placeholder="搜尋品項">
+      <div id="menuManageList" style="margin-top:14px"></div>
+    </section>
+  </div>
+</main>
+<script src="/admin.js"></script>
+</body>
+</html>

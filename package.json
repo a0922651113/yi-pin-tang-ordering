@@ -1,0 +1,1 @@
+{"description":"一品湯線上點餐系統（客人下單＋店家後台接單＋菜單管理）","engines":{"node":">=20"},"name":"yi-pin-tang-ordering","private":true,"scripts":{"start":"node server.js"},"version":"1.0.0"}

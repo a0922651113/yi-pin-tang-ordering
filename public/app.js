@@ -1,0 +1,230 @@
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const money = (n) => '$' + Number(n).toLocaleString('zh-TW');
+const CAT_LABEL = { soup: '湯品', side: '小菜', main: '主食'};
+
+let menuItems = [];
+let noodlePrice = 25;
+let activeCat = 'all';
+let fulfillment = 'pickup';
+const cart = new Map(); // itemId -> {qty, noodleQty}
+
+function tagHtml(tags) {
+return (tags || []).map((t) => {
+const cls = t.includes('素')? 'tag-veg': t.includes('辣')? 'tag-spicy': 'tag-winter';
+return `<span class="tag ${cls}">${esc(t)}</span>`;
+}).join('');
+}
+
+function cartTotals() {
+let count = 0, total = 0;
+for (const [id, sel] of cart) {
+const item = menuItems.find((m) => m.id === id);
+if (!item || sel.qty <= 0) continue;
+count += sel.qty;
+total += item.price * sel.qty + noodlePrice * sel.noodleQty;
+}
+return { count, total};
+}
+
+function renderMenu() {
+const keyword = $('#search').value.trim();
+const list = $('#menuList');
+let html = '';
+for (const cat of ['soup', 'side', 'main']) {
+if (activeCat!== 'all' && activeCat!== cat) continue;
+const items = menuItems.filter((m) => m.category === cat && (!keyword || m.name.includes(keyword)));
+if (!items.length) continue;
+html += `<h2 class="cat">${CAT_LABEL[cat]}</h2>`;
+if (cat === 'soup') html += `<p class="noodle-tip">所有湯品都可加麵，每碗 +${money(noodlePrice)}，在每道湯下方選擇加麵碗數。</p>`;
+for (const item of items) {
+const sel = cart.get(item.id) || { qty: 0, noodleQty: 0};
+html += `<div class="item ${item.available? '': 'soldout'}" data-id="${item.id}">
+<div class="item-head">
+<div class="item-name">${esc(item.name)}${tagHtml(item.tags)}${item.available? '': ' <span class="soldout-label">售完</span>'}</div>
+<div class="price">${money(item.price)}</div>
+</div>
+<div class="qty-row">
+<button class="qty-btn" data-act="minus" ${item.available? '': 'disabled'} aria-label="減少">−</button>
+<span class="qty-num">${sel.qty}</span>
+<button class="qty-btn" data-act="plus" ${item.available? '': 'disabled'} aria-label="增加">＋</button>
+</div>`;
+if (item.canAddNoodle) {
+html += `<div class="noodle-row">
+<span class="label">加麵 +${money(noodlePrice)}／碗</span>
+<button class="qty-btn" data-act="noodle-minus" ${item.available? '': 'disabled'} aria-label="減少加麵">−</button>
+<span class="qty-num">${sel.noodleQty}</span>
+<button class="qty-btn" data-act="noodle-plus" ${item.available? '': 'disabled'} aria-label="增加加麵">＋</button>
+<span class="small">加麵後每碗 ${money(item.price + noodlePrice)}</span>
+</div>`;
+}
+html += '</div>';
+}
+}
+list.innerHTML = html || '<p class="small">找不到符合的菜色。</p>';
+updateCartBar();
+}
+
+function updateCartBar() {
+const { count, total} = cartTotals();
+$('#cartCount').textContent = count? `已選 ${count} 份`: '尚未選餐';
+$('#cartBarTotal').textContent = money(total);
+$('#checkoutBtn').disabled = count === 0;
+}
+
+$('#menuList').addEventListener('click', (e) => {
+const btn = e.target.closest('button[data-act]');
+if (!btn || btn.disabled) return;
+const id = btn.closest('.item').dataset.id;
+const sel = cart.get(id) || { qty: 0, noodleQty: 0};
+const act = btn.dataset.act;
+if (act === 'plus') sel.qty = Math.min(99, sel.qty + 1);
+if (act === 'minus') { sel.qty = Math.max(0, sel.qty - 1); sel.noodleQty = Math.min(sel.noodleQty, sel.qty);}
+if (act === 'noodle-plus') { sel.noodleQty = Math.min(99, sel.noodleQty + 1); sel.qty = Math.max(sel.qty, sel.noodleQty);}
+if (act === 'noodle-minus') sel.noodleQty = Math.max(0, sel.noodleQty - 1);
+if (sel.qty === 0) cart.delete(id); else cart.set(id, sel);
+renderMenu();
+});
+
+$('#tabs').addEventListener('click', (e) => {
+const btn = e.target.closest('button[data-cat]');
+if (!btn) return;
+activeCat = btn.dataset.cat;
+document.querySelectorAll('#tabs.tab').forEach((t) => t.classList.toggle('active', t === btn));
+renderMenu();
+});
+$('#search').addEventListener('input', renderMenu);
+
+function cartLinesHtml() {
+let html = '';
+for (const [id, sel] of cart) {
+const item = menuItems.find((m) => m.id === id);
+if (!item || sel.qty <= 0) continue;
+const lineTotal = item.price * sel.qty + noodlePrice * sel.noodleQty;
+html += `<div class="line-row"><span>${esc(item.name)} × ${sel.qty}` +
+(sel.noodleQty? `<br><span class="small">含 ${sel.noodleQty} 碗加麵（+${money(noodlePrice)}／碗）</span>`: '') +
+`</span><span>${money(lineTotal)}</span></div>`;
+}
+return html;
+}
+
+function show(view) {
+for (const v of ['menuView', 'checkoutView', 'successView']) $('#' + v).classList.toggle('hidden', v!== view);
+$('#cartBar').classList.toggle('hidden', view!== 'menuView');
+window.scrollTo({ top: 0});
+}
+
+$('#checkoutBtn').addEventListener('click', () => {
+$('#cartLines').innerHTML = cartLinesHtml();
+$('#cartTotal').textContent = money(cartTotals().total);
+$('#deliveryFeeNote').textContent = fulfillment === 'delivery'? '外送費由店家確認，不含在上方金額內。': '';
+show('checkoutView');
+});
+$('#backBtn').addEventListener('click', () => show('menuView'));
+
+$('#fulfillmentSeg').addEventListener('click', (e) => {
+const btn = e.target.closest('button[data-value]');
+if (!btn) return;
+fulfillment = btn.dataset.value;
+document.querySelectorAll('#fulfillmentSeg button').forEach((b) => b.classList.toggle('active', b === btn));
+$('#addressField').classList.toggle('hidden', fulfillment!== 'delivery');
+$('#timeLabel').textContent = fulfillment === 'delivery'? '希望送達時間': '希望取餐時間';
+$('#deliveryFeeNote').textContent = fulfillment === 'delivery'? '外送費由店家確認，不含在上方金額內。': '';
+});
+
+function orderText(order) {
+const lines = ['', '訂單編號：' + order.orderNumber,
+'方式：' + (order.fulfillment === 'delivery'? '外送': '自取'),
+'姓名：' + order.name, '電話：' + order.phone,
+(order.fulfillment === 'delivery'? '希望送達時間：': '希望取餐時間：') + order.time];
+if (order.fulfillment === 'delivery') lines.push('外送地址：' + order.address);
+lines.push('---');
+for (const l of order.items) {
+lines.push(`${l.name} × ${l.qty}` + (l.noodleQty? `（含 ${l.noodleQty} 碗加麵 +$${l.noodlePrice}／碗）`: '') + `　$${l.lineTotal}`);
+}
+lines.push('---', '總金額：$' + order.total + (order.fulfillment === 'delivery'? '（外送費店家確認）': ''));
+lines.push('備註：' + (order.note || '無'));
+return lines.join('\n');
+}
+
+$('#orderForm').addEventListener('submit', async (e) => {
+e.preventDefault();
+const errBox = $('#formError');
+errBox.classList.add('hidden');
+const items = [...cart.entries()].filter(([, s]) => s.qty > 0)
+.map(([itemId, s]) => ({ itemId, qty: s.qty, noodleQty: s.noodleQty}));
+const payload = {
+fulfillment,
+name: $('#name').value.trim(),
+phone: $('#phone').value.trim(),
+time: $('#time').value.trim(),
+address: $('#address').value.trim(),
+note: $('#note').value.trim(),
+items,
+};
+$('#submitBtn').disabled = true;
+try {
+const res = await fetch('/api/orders', {
+method: 'POST', headers: { 'Content-Type': 'application/json'}, body: JSON.stringify(payload),
+});
+const data = await res.json();
+if (!res.ok) throw new Error(data.error || '送出失敗，請稍後再試');
+const order = data.order;
+$('#successOrderNo').textContent = order.orderNumber;
+$('#successLines').innerHTML = order.items.map((l) =>
+`<div class="line-row"><span>${esc(l.name)} × ${l.qty}` +
+(l.noodleQty? `<br><span class="small">含 ${l.noodleQty} 碗加麵</span>`: '') +
+`</span><span>${money(l.lineTotal)}</span></div>`).join('');
+$('#successTotal').textContent = money(order.total);
+$('#lineOrderBtn').href = 'https://line.me/R/oaMessage/@995dgvhy/?' + encodeURIComponent(orderText(order));
+cart.clear();
+renderMenu();
+show('successView');
+} catch (err) {
+errBox.textContent = err.message;
+errBox.classList.remove('hidden');
+} finally {
+$('#submitBtn').disabled = false;
+}
+});
+$('#againBtn').addEventListener('click', () => show('menuView'));
+
+// PWA：加入手機桌面
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e;});
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+if (isStandalone) $('#installBtn').classList.add('hidden');
+$('#installBtn').addEventListener('click', async () => {
+if (deferredPrompt) {
+deferredPrompt.prompt();
+await deferredPrompt.userChoice;
+deferredPrompt = null;
+return;
+}
+const ua = navigator.userAgent;
+let steps;
+if (/Line\//i.test(ua)) {
+steps = '<p>你正在 LINE 裡開啟，請先點右上角「⋯」→「用預設瀏覽器開啟」，再依下方步驟加入桌面。</p>' +
+'<ol><li>iPhone：用 Safari 開啟本頁 → 點「分享」→「加入主畫面」</li>' +
+'<li>Android：用 Chrome 開啟本頁 → 點右上角選單 →「安裝應用程式」或「加入主畫面」</li></ol>';
+} else if (/iPhone|iPad|iPod/i.test(ua)) {
+steps = '<ol><li>用 Safari 開啟本頁</li><li>點下方「分享」按鈕</li><li>往下滑點「加入主畫面」</li><li>點「新增」，桌面就會出現一品湯圖示</li></ol>';
+} else {
+steps = '<ol><li>用 Chrome 開啟本頁</li><li>點右上角「⋮」選單</li><li>點「安裝應用程式」或「加入主畫面」</li><li>確認後桌面就會出現一品湯圖示</li></ol>';
+}
+$('#installSteps').innerHTML = steps;
+$('#installModal').classList.remove('hidden');
+});
+$('#installClose').addEventListener('click', () => $('#installModal').classList.add('hidden'));
+$('#installModal').addEventListener('click', (e) => { if (e.target.id === 'installModal') e.target.classList.add('hidden');});
+
+if ('serviceWorker' in navigator) {
+window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
+
+fetch('/api/menu').then((r) => r.json()).then((data) => {
+menuItems = data.items;
+noodlePrice = data.noodlePrice;
+renderMenu();
+}).catch(() => { $('#menuList').innerHTML = '<p class="error">菜單載入失敗，請重新整理頁面。</p>';});

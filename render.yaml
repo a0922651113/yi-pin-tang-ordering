@@ -1,0 +1,26 @@
+# Render Blueprint：一品湯點餐系統
+# 使用方式：把本專案推到 GitHub，在 Render 選 New > Blueprint 並連結 repo。
+# 注意：持久化磁碟（disk）需要付費方案；免費方案沒有磁碟，訂單資料會在重新部署/休眠後遺失。
+services:
+  - type: web
+    name: yi-pin-tang-ordering
+    runtime: node
+    plan: starter
+    buildCommand: "true"
+    startCommand: "npm start"
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: DATA_DIR
+        value: /var/data
+      - key: ADMIN_PASSWORD
+        sync: false # 部署時在 Render 後台自行設定，不要寫進程式碼
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "1"
+    disk:
+      name: yi-pin-tang-data
+      mountPath: /var/data
+      sizeGB: 1

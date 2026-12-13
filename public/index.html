@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>一品湯 線上點餐</title>
+<meta name="description" content="台中西屯一品湯線上點餐：湯品、小菜、主食，自取外送皆可。">
+<meta name="theme-color" content="#b22222">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="一品湯">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="hero">
+  <h1>一品湯</h1>
+  <p class="slogan">本店使用台灣白絲羽烏骨雞</p>
+  <p class="sub">一品用心，上品選擇・每日新鮮，每日限量</p>
+  <div class="meta">台中市西屯區安和路200號・<a href="tel:0424620010">04-2462-0010</a></div>
+  <div class="hero-actions">
+    <button class="btn btn-amber" id="installBtn" type="button">加入手機桌面</button>
+    <a class="btn btn-white" href="https://line.me/R/ti/p/@995dgvhy" target="_blank" rel="noopener">加店家 LINE 好友</a>
+  </div>
+</header>
+
+<main class="wrap" id="menuView">
+  <div class="toolbar">
+    <input class="search" id="search" type="search" placeholder="搜尋菜色，例如：雞湯、水餃">
+    <div class="tabs" id="tabs">
+      <button class="tab active" data-cat="all" type="button">全部</button>
+      <button class="tab" data-cat="soup" type="button">湯品</button>
+      <button class="tab" data-cat="side" type="button">小菜</button>
+      <button class="tab" data-cat="main" type="button">主食</button>
+    </div>
+  </div>
+  <div id="menuList"><p class="small">菜單載入中…</p></div>
+  <footer>一品湯・台中市西屯區安和路200號・04-2462-0010<br>外送費由店家確認，訂單成立後請留意店家回覆。</footer>
+</main>
+
+<section class="wrap hidden" id="checkoutView">
+  <button class="btn btn-ghost" id="backBtn" type="button">← 回到菜單</button>
+  <div class="card">
+    <h3>訂單明細</h3>
+    <div id="cartLines"></div>
+    <div class="grand"><span>總金額</span><span id="cartTotal">$0</span></div>
+    <p class="small" id="deliveryFeeNote"></p>
+  </div>
+  <form class="card" id="orderForm">
+    <h3>訂購資料</h3>
+    <div class="field">
+      <label>取餐方式</label>
+      <div class="seg" id="fulfillmentSeg">
+        <button type="button" data-value="pickup" class="active">自取</button>
+        <button type="button" data-value="delivery">外送</button>
+      </div>
+    </div>
+    <div class="field"><label for="name">姓名</label><input id="name" required autocomplete="name" placeholder="例如：王小明"></div>
+    <div class="field"><label for="phone">電話</label><input id="phone" required inputmode="tel" autocomplete="tel" placeholder="例如：0912345678"></div>
+    <div class="field"><label for="time" id="timeLabel">希望取餐時間</label><input id="time" required placeholder="例如：今天 18:30"></div>
+    <div class="field hidden" id="addressField"><label for="address">外送地址</label><input id="address" autocomplete="street-address" placeholder="請填完整地址"></div>
+    <div class="field"><label for="note">備註（選填）</label><textarea id="note" rows="2" placeholder="例如：不要香菜、湯少鹽"></textarea></div>
+    <div class="error hidden" id="formError"></div>
+    <button class="btn btn-red" style="width:100%;justify-content:center;font-size:18px;padding:15px" type="submit" id="submitBtn">送出訂單</button>
+  </form>
+</section>
+
+<section class="wrap hidden" id="successView">
+  <div class="card success">
+    <h3>訂單已送出</h3>
+    <div class="order-no" id="successOrderNo"></div>
+    <p>店家收到後會盡快處理。如需確認，也可把訂單傳到店家 LINE 或來電 04-2462-0010。</p>
+    <div id="successLines" style="text-align:left"></div>
+    <div class="grand"><span>總金額</span><span id="successTotal"></span></div>
+    <p style="margin-top:20px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+      <a class="btn btn-green" id="lineOrderBtn" target="_blank" rel="noopener">傳送訂單到店家 LINE</a>
+      <a class="btn btn-ghost" href="tel:0424620010">撥打店家電話</a>
+    </p>
+    <button class="btn btn-red" id="againBtn" type="button">再點一單</button>
+  </div>
+</section>
+
+<div class="cart-bar" id="cartBar">
+  <div><div class="small" id="cartCount">尚未選餐</div><div class="total" id="cartBarTotal">$0</div></div>
+  <button class="btn btn-red" id="checkoutBtn" type="button" disabled>查看購物車・結帳</button>
+</div>
+
+<div class="modal-back hidden" id="installModal">
+  <div class="modal">
+    <h3>加入手機桌面，像 App 一樣點餐</h3>
+    <div id="installSteps"></div>
+    <button class="btn btn-red" style="width:100%;justify-content:center;margin-top:14px" id="installClose" type="button">知道了</button>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
