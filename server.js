@@ -64,7 +64,7 @@ function seedMenu() {
     ['soup', '剝皮辣椒雞湯', 120, ['辣']], ['soup', '老菜脯雞湯', 120, []],
     ['soup', '胡椒豬肚雞湯', 120, ['辣']], ['soup', '麻油雞湯', 135, ['冬季限定']],
     ['soup', '藥膳排骨湯', 145, ['冬季限定']], ['soup', '魷魚螺肉蒜湯', 145, []],
-    ['soup', '一品燉佛跳牆', 210, []], ['soup', '人蔘豬心湯', 135, []],
+    ['soup', '一品燉佛跳牆', 210, []], ['soup', '人蔘豬心湯', 100, []],
     ['side', '招牌炸豆腐', 40, ['可素']], ['side', '玉米蒸蛋', 45, []],
     ['side', '炸香腸', 45, []], ['side', '小菜', 45, []],
     ['side', '燙青菜', 45, ['可素']], ['side', '滷蛋（1顆）', 15, []],
@@ -123,6 +123,7 @@ function loadDb() {
         db = Object.assign(defaultDb(), parsed);
         db.settings = Object.assign({ noodlePrice: 25, orderingPaused: false }, parsed.settings || {});
         for (const item of db.menuItems) if (!item.photo && SEED_PHOTOS[item.name]) item.photo = SEED_PHOTOS[item.name];
+        for (const item of db.menuItems) if (item.name === '人蔘豬心湯' && item.price === 135) item.price = 100;
         return;
       }
       throw new Error('db.json 格式不正確');
